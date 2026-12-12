@@ -21,7 +21,7 @@ export const TOOLS: Anthropic.Tool[] = [
       carrier_id: s("carrier id"),
       shipment_id: s("shipment id"),
       recipient_wallet: s("Solana wallet to pay"),
-      amount_usdc: s("decimal string, e.g. 4.80"),
+      amount_usdc: s("decimal string, e.g. 48000.00"),
       surcharges: {
         type: "array",
         description: "Every surcharge listed on the invoice (empty array if none). Type in snake_case, e.g. fuel, toll, waiting_time.",

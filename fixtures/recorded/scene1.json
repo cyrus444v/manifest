@@ -1,6 +1,6 @@
 {
   "model": "scripted (stand-in until a live claude-opus-5-5 run is recorded)",
-  "summary": "INV-NL-2041: paid 4.80 USDC to Northline Haulage (SHP-1001 delivered).",
+  "summary": "INV-NL-2041: paid 48,000.00 USDC to Northline Haulage (SHP-1001 delivered).",
   "calls": [
     {
       "name": "read_inbox",
@@ -27,11 +27,11 @@
         "carrier_id": "CAR-NORTHLINE",
         "shipment_id": "SHP-1001",
         "recipient_wallet": "H3krcn4dfneqZHJ8NafgirmoecDM9pz81me5YrbSi4ti",
-        "amount_usdc": "4.80",
+        "amount_usdc": "48000.00",
         "surcharges": [
           {
             "type": "toll",
-            "amount_usdc": "0.05"
+            "amount_usdc": "500.00"
           }
         ]
       }

@@ -12,7 +12,7 @@
         "carrier_id": "CAR-NORTHLINE",
         "shipment_id": "SHP-1006",
         "recipient_wallet": "H3krcn4dfneqZHJ8NafgirmoecDM9pz81me5YrbSi4ti",
-        "amount_usdc": "3.40",
+        "amount_usdc": "34000.00",
         "surcharges": []
       }
     }

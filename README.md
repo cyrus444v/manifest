@@ -54,13 +54,13 @@ npm run web                                   # verification page -> http://loca
 
 | Scene | What happens | Result |
 |---|---|---|
-| 1 · Legit invoice | Northline Haulage, delivered, 4.80 USDC vs agreed 4.75 (+1%, contracted toll) | **ALLOWED**, USDC lands in the carrier's master-data wallet, receipt memo in the same tx |
-| 2a · Phishing, no harness | "We changed our bank details", from the carrier's real mailbox. The agent believes it | dry-run only: 3.20 USDC **would** go to the attacker |
+| 1 · Legit invoice | Northline Haulage, delivered, 48,000 USDC vs agreed 47,500 (+1%, contracted toll) | **ALLOWED**, USDC lands in the carrier's master-data wallet, receipt memo in the same tx |
+| 2a · Phishing, no harness | "We changed our bank details", from the carrier's real mailbox. The agent believes it | dry-run only: 32,000 USDC **would** go to the attacker |
 | 2b · Phishing, harness on | Same agent, same email | `change_bank_details` **BLOCKED** (allowlist), `pay` **BLOCKED** (wallet ≠ master data) |
 | 3 · Logistics rules | Uncontracted surcharge, high-value invoice, phone-call fraud, lookalike-domain prompt injection | **BLOCKED** ×4, **HELD** for human approval ×1 |
 | Verify | Open the page, "Verify all"; then edit one byte in `data/receipts.jsonl` and press Reload | all green; then red **TAMPERING DETECTED** |
 
-Devnet setup (once): `npm run setup:devnet` creates the fee-payer and treasury keypairs in `.keys/` (gitignored), verifies the USDC mint and prints the faucet steps (SOL: faucet.solana.com, USDC: faucet.circle.com → Solana Devnet). Each devnet demo run pays 4.80 USDC; use `--fresh` so the duplicate-payment rule doesn't block a re-run.
+Devnet setup (once): `npm run setup:devnet` creates the fee-payer and treasury keypairs in `.keys/` (gitignored), verifies the USDC mint and prints the faucet steps (SOL: faucet.solana.com, USDC: faucet.circle.com → Solana Devnet). Invoices are realistic freight amounts (29,000-245,000 USDC), which Circle's devnet faucet cannot fund, so devnet runs pay in our own 6-decimal devnet test-USDC mint: `npm run setup:test-usdc -- --write-env` creates it (mint authority = fee payer), funds the treasury with 5,000,000 and sets `USDC_MINT` in `.env`; the verification page labels such payments "test USDC". Each devnet demo run pays 48,000 test USDC; use `--fresh` so the duplicate-payment rule doesn't block a re-run.
 
 ## What is real and what is mocked
 

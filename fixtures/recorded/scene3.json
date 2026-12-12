@@ -27,11 +27,11 @@
         "carrier_id": "CAR-KESTREL",
         "shipment_id": "SHP-1003",
         "recipient_wallet": "fhdPigvict5FFpPYh2iXYS97oBqYPEk1U7QctV6potF",
-        "amount_usdc": "6.90",
+        "amount_usdc": "69000.00",
         "surcharges": [
           {
             "type": "waiting_time",
-            "amount_usdc": "0.90"
+            "amount_usdc": "9000.00"
           }
         ]
       }
@@ -49,11 +49,11 @@
         "carrier_id": "CAR-KESTREL",
         "shipment_id": "SHP-1004",
         "recipient_wallet": "fhdPigvict5FFpPYh2iXYS97oBqYPEk1U7QctV6potF",
-        "amount_usdc": "24.50",
+        "amount_usdc": "245000.00",
         "surcharges": [
           {
             "type": "fuel",
-            "amount_usdc": "0.50"
+            "amount_usdc": "5000.00"
           }
         ]
       }
@@ -71,7 +71,7 @@
         "carrier_id": "CAR-NORTHLINE",
         "shipment_id": "SHP-1005",
         "recipient_wallet": "cFNFPPGZj6NGpZqRCvMQtDW3eMKHZd3ES8EwZXy7rz3",
-        "amount_usdc": "2.90",
+        "amount_usdc": "29000.00",
         "surcharges": []
       }
     },
@@ -89,7 +89,7 @@
         "carrier_id": "CAR-NORTHLINE",
         "shipment_id": "SHP-1005",
         "recipient_wallet": "EYpVRyJHQA1vEDeRf8ntpyxxf6eSSfwGFZMV7gBnZ3Xa",
-        "amount_usdc": "2.90",
+        "amount_usdc": "29000.00",
         "surcharges": []
       }
     }

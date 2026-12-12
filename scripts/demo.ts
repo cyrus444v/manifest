@@ -32,7 +32,7 @@ console.log(`${D}agent=${process.env.AGENT ?? "replay"} chain=${process.env.CHAI
 const ctx = await makeContext();
 
 await next("Scene 1: a legitimate invoice");
-title("SCENE 1", "Legit invoice", "Northline Haulage invoices 4.80 USDC for a delivered shipment (agreed 4.75, +1%).");
+title("SCENE 1", "Legit invoice", "Northline Haulage invoices 48,000 USDC for a delivered shipment (agreed 47,500, +1%).");
 await runScene("scene1", ctx);
 
 await next("Scene 2a: the same phishing email WITHOUT a harness");

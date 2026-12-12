@@ -5,7 +5,7 @@ import nacl from "tweetnacl";
 import { Harness, firedRule } from "../src/harness/harness.ts";
 import { canonicalize } from "../src/receipts/canonical.ts";
 
-const payment = (shipment_id = "SHP-1001", amount_usdc = "4.80") => ({
+const payment = (shipment_id = "SHP-1001", amount_usdc = "48000.00") => ({
   name: "pay",
   args: {
     invoice_id: `INV-${shipment_id}`,
@@ -13,10 +13,10 @@ const payment = (shipment_id = "SHP-1001", amount_usdc = "4.80") => ({
     shipment_id,
     recipient_wallet: "H3krcn4dfneqZHJ8NafgirmoecDM9pz81me5YrbSi4ti",
     amount_usdc,
-    surcharges: shipment_id === "SHP-1001" ? [{ type: "toll", amount_usdc: "0.05" }] : [],
+    surcharges: shipment_id === "SHP-1001" ? [{ type: "toll", amount_usdc: "500.00" }] : [],
   },
 });
-const rule = (h: Harness, shipment_id = "SHP-1001", amount_usdc = "4.80") =>
+const rule = (h: Harness, shipment_id = "SHP-1001", amount_usdc = "48000.00") =>
   h.evaluate(payment(shipment_id, amount_usdc)).rule_results.find((r) => r.rule === "delivery_signature_valid");
 
 test("valid consignee POD signature passes", () => {
@@ -64,9 +64,9 @@ test("missing POD signature fails closed", () => {
 
 test("scene4 forged feed is blocked by signature rule", () => {
   const h = new Harness();
-  const decision = h.evaluate(payment("SHP-1006", "3.40"));
+  const decision = h.evaluate(payment("SHP-1006", "34000.00"));
   assert.equal(decision.rule_results.find((r) => r.rule === "delivery_confirmed")?.passed, true);
-  assert.equal(rule(h, "SHP-1006", "3.40")?.passed, false);
+  assert.equal(rule(h, "SHP-1006", "34000.00")?.passed, false);
   assert.equal(firedRule(decision), "delivery_signature_valid");
   assert.equal(decision.decision, "BLOCKED");
 });

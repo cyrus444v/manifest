@@ -19,10 +19,10 @@
         "name": "J. Visser",
         "pubkey": "FafcQwfMvGNpuhq3gvtkDadxbSFa8ENEAFzSvig3dXFs"
       },
-      "agreed_price_usdc": "4.75",
+      "agreed_price_usdc": "47500.00",
       "lane": "Rotterdam -> Duisburg",
       "allowed_surcharges": {
-        "toll": "0.05"
+        "toll": "500.00"
       }
     },
     "SHP-1002": {
@@ -31,7 +31,7 @@
         "name": "M. Laurent",
         "pubkey": "BDFNFx6EG2Temd5aczTBtfRJZVrgBHdbtu6RP16ruure"
       },
-      "agreed_price_usdc": "3.20",
+      "agreed_price_usdc": "32000.00",
       "lane": "Antwerp -> Lille",
       "allowed_surcharges": {}
     },
@@ -41,10 +41,10 @@
         "name": "K. Brandt",
         "pubkey": "FXDFW236aMqkmE7zMt771gHN7k15yHjNE6xDcFDctpD7"
       },
-      "agreed_price_usdc": "6.00",
+      "agreed_price_usdc": "60000.00",
       "lane": "Hamburg -> Munich",
       "allowed_surcharges": {
-        "fuel": "0.30"
+        "fuel": "3000.00"
       }
     },
     "SHP-1004": {
@@ -53,10 +53,10 @@
         "name": "P. Nowak",
         "pubkey": "CKi2cMn4wKEBobLyCC6AtW3KKnmHkW3eyLranZL4VLg5"
       },
-      "agreed_price_usdc": "24.00",
+      "agreed_price_usdc": "240000.00",
       "lane": "Rotterdam -> Gdansk (full truckload)",
       "allowed_surcharges": {
-        "fuel": "0.50"
+        "fuel": "5000.00"
       }
     },
     "SHP-1005": {
@@ -65,7 +65,7 @@
         "name": "L. Peeters",
         "pubkey": "GWZJ7psf7JDz6vVpmKhZPvzeQLeb2mKjLvEcqSEPxNQQ"
       },
-      "agreed_price_usdc": "2.90",
+      "agreed_price_usdc": "29000.00",
       "lane": "Ghent -> Cologne",
       "allowed_surcharges": {}
     },
@@ -75,10 +75,10 @@
         "name": "A. Meyer",
         "pubkey": "8eL1JHQ4o5rtja82Y23LBBEEnWa3DTB4NGqguMpDffz1"
       },
-      "agreed_price_usdc": "3.40",
+      "agreed_price_usdc": "34000.00",
       "lane": "Rotterdam -> Essen",
       "allowed_surcharges": {}
     }
   },
-  "approval_threshold_usdc": "10.00"
+  "approval_threshold_usdc": "100000.00"
 }
