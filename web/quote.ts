@@ -9,7 +9,7 @@ export type QuoteStatus = "ok" | "fail" | "skip" | "pending";
 export type QuoteCheck = { name: string; status: QuoteStatus; detail: string };
 export type QuoteAttestation = {
   signer_pubkey: string; verifier_program: string; measurement: string | null;
-  quote_hex?: string; report_data?: string; slot_hash?: string; nonce?: string; challenge_tx?: string | null;
+  quote_hex?: string; report_data?: string; slot_hash?: string; nonce?: string; challenge_tx?: string | null; challenge?: string | null;
 };
 type Dcap = {
   verified?: unknown; tcb_status?: unknown; pck_chain_ok?: unknown; quote_signature_ok?: unknown;
@@ -110,9 +110,60 @@ export async function verifyQuote(a: QuoteAttestation, rpcUrl: string): Promise<
     }
   }
 
+  // (3b) the challenge ACCOUNT still exists, is owned by the Solana CC verifier, and holds our slot_hash + nonce
+  if (a.challenge) out.push(await challengeAccountCheck(a, rpcUrl));
+
   // (4) Intel DCAP result produced off-chain (data/dcap.json), cross-checked against the quote
   out.push(await dcapCheck(fromQuote));
+
+  // (5) the exact dcap.json bytes were anchored on devnet (data/dcap-anchor.json -> memo with sha256)
+  out.push(await dcapAnchorCheck(a, rpcUrl));
   return out;
+}
+
+// ChallengeAccount (borsh): disc 8 | source 1 | challenge_slot 8 | slot_hash 32 | nonce 32 | expires_slot 8 | bump 1
+async function challengeAccountCheck(a: QuoteAttestation, rpcUrl: string): Promise<QuoteCheck> {
+  const name = "Solana CC challenge account";
+  try {
+    const r = await rpc(rpcUrl, "getAccountInfo", [a.challenge, { encoding: "base64", commitment: "confirmed" }]);
+    if (!r?.value) return { name, status: "fail", detail: `${short(String(a.challenge))} not found on devnet` };
+    const data = Uint8Array.from(atob(r.value.data[0]), (c) => c.charCodeAt(0));
+    const owner = r.value.owner as string;
+    const slotHash = bytesToHex(data.subarray(17, 49)), nonce = bytesToHex(data.subarray(49, 81));
+    const ok = owner === a.verifier_program && data[8] === 5 && slotHash === norm(a.slot_hash) && nonce === norm(a.nonce);
+    return {
+      name, status: ok ? "ok" : "fail",
+      detail: `${short(String(a.challenge))} owned by ${owner === a.verifier_program ? "the Solana CC verifier" : `${short(owner)} (NOT the verifier)`}, source ${data[8]} (Intel TDX), slot_hash ${slotHash === norm(a.slot_hash) ? "=" : "≠"} attestation, nonce ${nonce === norm(a.nonce) ? "=" : "≠"} attestation. Key registration (AttestedSignerAccount) pending: devnet verifier has no TDX policy`,
+    };
+  } catch (e) {
+    return { name, status: "skip", detail: `could not reach devnet RPC (${(e as Error).message}); retry` };
+  }
+}
+
+async function dcapAnchorCheck(a: QuoteAttestation, rpcUrl: string): Promise<QuoteCheck> {
+  const name = "DCAP result anchored on Solana";
+  const anchor = (await fetchJson("/dcap-anchor.json")) as { tx?: string; memo?: string } | null;
+  if (!anchor?.tx) return { name, status: "pending", detail: "pending: no data/dcap-anchor.json (run scripts/anchor-dcap.mjs)" };
+  let text = "";
+  try { const r = await fetch("/dcap.json", { cache: "no-store" }); text = r.ok ? await r.text() : ""; } catch { /* empty */ }
+  if (!text || text.trimStart().startsWith("<")) return { name, status: "fail", detail: "dcap-anchor.json present but dcap.json missing" };
+  const sha = bytesToHex(sha256(utf8ToBytes(text)));
+  try {
+    const t = await rpc(rpcUrl, "getTransaction", [anchor.tx, { encoding: "jsonParsed", maxSupportedTransactionVersion: 0, commitment: "confirmed" }]);
+    if (!t) return { name, status: "fail", detail: `${short(anchor.tx)} not found on devnet` };
+    const memos: string[] = (t.transaction?.message?.instructions ?? []).filter((ix: any) => ix.program === "spl-memo").map((ix: any) => String(ix.parsed));
+    const m = memos.find((x) => x.startsWith("manifest:dcap:v1:")) ?? "";
+    const [, , , h, tcb, signer, challenge] = m.split(":");
+    const ok = h === sha && signer === a.signer_pubkey && (!a.challenge || challenge === a.challenge);
+    return {
+      name, status: ok ? "ok" : "fail",
+      detail: ok
+        ? `tx ${short(anchor.tx)} (slot ${t.slot}) memo = sha256(dcap.json) ${short(sha)}, TCB ${tcb}, signer + challenge match: the published DCAP result can't be swapped`
+        : `memo ${m ? `hash ${short(h ?? "")} / signer ${short(signer ?? "")}` : "missing"} does not match dcap.json ${short(sha)} / signer ${short(a.signer_pubkey)}`,
+    };
+  } catch (e) {
+    return { name, status: "skip", detail: `could not reach devnet RPC (${(e as Error).message}); retry` };
+  }
 }
 
 async function fetchJson(path: string): Promise<unknown | null> {
