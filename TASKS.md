@@ -55,6 +55,10 @@ owns: src/solana/chain.ts, src/pipeline.ts (cheque branch only), scripts/attacke
 owns: src/solana/chain.ts (issueCheque/submitCheque), src/agent/tools.ts (submit_payment), scripts/attacker.ts, fixtures (scene2b)
 spec: docs/INNOVATION-cheques-not-keys.md §7
 
+## T14 flow diagram + Solana layer — cyrus — in-progress
+owns: web/ only. needs: scripts/publish-web.mjs (mine, T8) to also ship optional data/program.json + generated flow.json (pay mode).
+- "00 How it works" SVG + "Replay the run" animation; verification logic untouched, only additions.
+
 ## T12 page redesign (zenteq visual language + living-chain canvas) — cyrus — done
 owns: web/ only. Verification logic unchanged; only markup/CSS/canvas (web/chainviz.ts). Tested at 1280px; tamper shows red "CHAIN BROKEN" in the canvas, red HUD, red banner.
 
