@@ -63,8 +63,11 @@ spec: docs/INNOVATION-cheques-not-keys.md §7
 owns: web/ only. needs: scripts/publish-web.mjs (mine, T8) to ship optional data/dcap.json + data/dcap-collateral.json
 spec: attestation panel button "Verify hardware quote »" (web/quote.ts), client-side: (1) REPORT_DATA recomputed from signer/slot_hash/nonce == attestation.report_data, (2) REPORT_DATA + MRTD from quote bytes (v4/v5 offsets) match, (3) challenge tx on devnet calls the verifier program, (4) data/dcap.json Intel DCAP result shown + mrtd/report_data cross-checked, else grey "Intel signature check: pending". Never fake green.
 
-## T18 DCAP verification of the TDX quote — claude — in-progress
+## T18 DCAP verification of the TDX quote — claude — done
 owns: scripts/verify-dcap.*, data/dcap*.json. needs: package.json (@phala/dcap-qvl)
+- `node scripts/verify-dcap.mjs` fetches collateral from Intel PCS (no API key needed) and verifies with @phala/dcap-qvl 0.7.5 (pure JS): quote sig, QE report, PCK chain to Intel root + CRLs, TCB. Writes data/dcap.json (spec fields + mrtd/report_data match flags, signer_bound_in_verified_quote, tamper_test_rejected) and data/dcap-collateral.json. `--offline` re-runs from the saved collateral (no network).
+- Result on the one-key run quote (signer yHZPZ2…): verified, TCB UpToDate, no advisories, FMSPC 00806F050000, MRTD + REPORT_DATA binding OK, 1-bit tamper rejected.
+- Browser: works with the pure-JS build (not WASM). Bundled with esbuild --platform=browser, `crypto` aliased to an empty module (the lib switches to elliptic/hash.js when `window` exists), `global`->globalThis: verify(quote, saved collateral) -> UpToDate. ~1 MB. For Vite: resolve.alias {crypto: "<empty shim>"} + define {global: "globalThis"}; fetch /dcap-collateral.json (Intel-signed, so serving it ourselves is fine; Intel PCS CORS untested).
 
 ## T16 live email inbox — cyrus — done (live IMAP test passed)
 owns: src/agent/tools.ts (read_inbox), src/inbox/, fixtures/masterdata.json + deliveries.json (SHP-1007), docs/live-emails.md, test/inbox*
