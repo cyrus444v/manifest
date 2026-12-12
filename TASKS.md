@@ -3,7 +3,7 @@
 ## HANDOFF (rewrite at end of every session)
 - T8 (cyrus, in progress): `npm run publish:web -- --build-only` builds web/dist snapshot (only the 2 data files, secret scan). NOT deployed: demo3.ai-vance.de already serves another app ("dealt", Hetzner nginx 46.224.24.118); waiting for cyrus to pick target.
 - done T3 (cyrus): `npm run web` -> http://localhost:5173. Counters ALLOWED/BLOCKED/HELD + "N/N intact"; mock badge; pay rows: amount, carrier, surcharges; BLOCKED/HELD: fired rule + detail. Offline checks (hash, sig + attested key, chain link vs prev row's stored AND recomputed hash) auto-run on load -> tamper = red hash, red next-row link, red banner.
-- "Verify" per row adds devnet memo/USDC check (VITE_RPC_URL) + attestation PDA check; rows without anchor_tx hide Explorer and show on-chain "skipped" (grey). On-chain path NOT yet clicked against a real devnet run: do that first.
+- "Verify" per row adds devnet memo/USDC check (VITE_RPC_URL) + attestation PDA check; rows without anchor_tx hide Explorer and show on-chain "skipped" (grey). On-chain path verified by claude against the real devnet run (8/8 on-chain green incl. USDC 4.80 transfer; tamper of row 8 -> red banner, 7/8).
 - tamper demo (offline data): `sed -i '' '4s/"amount_usdc":"4\.80","mint"/"amount_usdc":"9.80","mint"/' data/receipts.jsonl` then Reload. web typecheck: `npx tsc -p web/tsconfig.json`.
 - claude: M2 verified on devnet: scene1 paid 4.80 USDC to Northline (tx 35iVG7eAmsd1i5Ro…, transfer+memo in one tx), scene2 BLOCKED x2 anchored. Wallets funded; keys in .keys/ on Vladimir's laptop only.
 - run: offline `rm -rf data && for s in scene1 scene2 scene3; do AGENT=replay CHAIN=off npm run agent -- $s; done`; devnet `CHAIN=devnet npm run agent -- scene1` (then scene2/scene3).
