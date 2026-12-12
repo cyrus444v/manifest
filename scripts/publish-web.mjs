@@ -11,6 +11,8 @@ const DIST = path.join(ROOT, "web/dist");
 const DATA_FILES = ["receipts.jsonl", "attestation.json"];
 // optional public config (T13 program addresses) + generated flow info (T14); never key material
 const OPTIONAL_FILES = ["program.json", "scenes.json"];
+// T17: Intel DCAP verification result + its collateral (public Intel certs/CRLs/TCB info), shipped as-is if present
+const DCAP_FILES = ["dcap.json", "dcap-collateral.json"];
 const GENERATED_FILES = ["flow.json"];
 const die = (m) => { console.error(`publish:web: ${m}`); process.exit(1); };
 
@@ -35,6 +37,12 @@ for (const f of OPTIONAL_FILES) {
   if (typeof j !== "object" || Array.isArray(j) || Object.values(j).some((v) => typeof v === "object" && v !== null)) die(`data/${f} must be a flat object of public addresses/numbers`);
   cpSync(src, path.join(stage, f));
 }
+for (const f of DCAP_FILES) {
+  const src = path.join(ROOT, "data", f);
+  if (!existsSync(src)) continue;
+  try { JSON.parse(readFileSync(src, "utf8")); } catch { die(`data/${f} is not valid JSON`); }
+  cpSync(src, path.join(stage, f));
+}
 const chequeDir = path.join(ROOT, "data/cheques");
 const cheques = existsSync(chequeDir) ? readdirSync(chequeDir).filter((n) => n.endsWith(".json")).length : 0;
 writeFileSync(path.join(stage, "flow.json"), JSON.stringify({ pay_mode: cheques ? "cheque" : "direct", cheques }) + "\n");
@@ -47,7 +55,7 @@ rmSync(stage, { recursive: true, force: true });
 const files = [];
 const walk = (d) => readdirSync(d).forEach((n) => { const p = path.join(d, n); statSync(p).isDirectory() ? walk(p) : files.push(path.relative(DIST, p)); });
 walk(DIST);
-const allowed = (f) => f === "index.html" || DATA_FILES.includes(f) || OPTIONAL_FILES.includes(f) || GENERATED_FILES.includes(f) || /^assets\/[\w.-]+\.(js|css)$/.test(f);
+const allowed = (f) => f === "index.html" || DATA_FILES.includes(f) || OPTIONAL_FILES.includes(f) || DCAP_FILES.includes(f) || GENERATED_FILES.includes(f) || /^assets\/[\w.-]+\.(js|css)$/.test(f);
 const bad = files.filter((f) => !allowed(f));
 if (bad.length) die(`unexpected files in web/dist: ${bad.join(", ")}`);
 
@@ -71,7 +79,7 @@ for (const f of files) {
   // PEM keys or 64-byte number arrays (Solana/nacl keypair files) anywhere; base58 64-byte secrets in code.
   // (signatures in receipts.jsonl are base58 too, so that last check skips the data files)
   if (/PRIVATE KEY|\[\s*\d{1,3}(\s*,\s*\d{1,3}){63}\s*\]/.test(body)) die(`key-like content in web/dist/${f}; aborting`);
-  if (!DATA_FILES.includes(f) && /["'`][1-9A-HJ-NP-Za-km-z]{86,88}["'`]/.test(body)) die(`base58 secret-length string in web/dist/${f}; aborting`);
+  if (!DATA_FILES.includes(f) && !DCAP_FILES.includes(f) && /["'`][1-9A-HJ-NP-Za-km-z]{86,88}["'`]/.test(body)) die(`base58 secret-length string in web/dist/${f}; aborting`);
 }
 console.log(`publish:web: web/dist OK (${files.length} files, checked against ${secrets.length} secret values):`);
 for (const f of files.sort()) console.log(`  ${f}  ${statSync(path.join(DIST, f)).size} B`);

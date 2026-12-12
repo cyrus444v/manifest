@@ -7,6 +7,7 @@ import { canonicalize } from "../src/receipts/canonical.ts";
 import { accountExists, fetchTx } from "./chain.ts";
 import { createChainViz } from "./chainviz.ts";
 import { initFlow, type FlowRow } from "./flow.ts";
+import { verifyQuote, type QuoteCheck } from "./quote.ts";
 import master from "../fixtures/masterdata.json";
 
 const RPC: string = import.meta.env.VITE_RPC_URL ?? "https://api.devnet.solana.com";
@@ -62,6 +63,8 @@ const carriers = (master as any).carriers as Record<string, { name: string }>;
 let attestation: Attestation | null = null;
 let rows: Row[] = [];
 let attestCheck: Check | null = null;
+let quoteChecks: QuoteCheck[] | null = null; // "Verify hardware quote »" results
+let quoteBusy = false;
 let scenes: Record<string, string> = {}; // inbox folder -> model that made the calls (data/scenes.json, optional)
 const COMPROMISED = "scene2_compromised";
 
@@ -88,6 +91,7 @@ async function load() {
   });
   rows.forEach((r, i) => (r.checks = offlineChecks(r, rows[i - 1])));
   attestCheck = null;
+  quoteChecks = null;
   render();
 }
 
@@ -265,7 +269,10 @@ function render() {
          <dt>challenge</dt><dd>${a.challenge_tx ? `<a href="https://explorer.solana.com/tx/${esc(a.challenge_tx)}?cluster=devnet" target="_blank">${esc(short(a.challenge_tx))} ↗</a>` : "none (offline)"}</dd>
          ${a.treasury_owner ? `<dt>treasury</dt><dd>owned by this same key: it signs receipts AND is the only key that can move funds (<a href="https://explorer.solana.com/address/${esc(a.treasury_owner)}?cluster=devnet" target="_blank">wallet ↗</a>)</dd>` : ""}
          <dt>registration</dt><dd>pending: devnet verifier has no Intel TDX policy yet</dd></dl>
-         <div class="dim">${esc(a.note)}</div>`
+         <div class="dim">${esc(a.note)}</div>
+         <div class="quote-box"><button id="verify-quote" ${quoteBusy ? "disabled" : ""}>${quoteBusy ? "Checking quote…" : "Verify hardware quote"}</button>
+           ${(quoteChecks ?? []).map((c) => `<div class="check ${c.status}">${ICON[c.status]} <b>${esc(c.name)}</b>: ${esc(c.detail)}</div>`).join("")}
+           <div class="check skip">${ICON.skip} On-chain registration pending: Solana devnet has no TDX allowlist yet; verify_tdx_quote will do the Intel check on-chain once enabled.</div></div>`
       : `<span class="badge genuine">ATTESTED · ${esc(a.enclave_mode)}</span>
          <dl><dt>signer</dt><dd><code>${esc(a.signer_pubkey)}</code></dd>
          <dt>PDA</dt><dd><code>${esc(a.attested_signer_pda)}</code></dd>
@@ -360,7 +367,19 @@ if ("IntersectionObserver" in window && !reducedMotion) {
   document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
 } else document.querySelectorAll(".reveal").forEach((el) => el.classList.add("in"));
 
+async function runQuoteCheck() {
+  if (!attestation || quoteBusy) return;
+  quoteBusy = true;
+  quoteChecks = null;
+  render();
+  try { quoteChecks = await verifyQuote(attestation, RPC); }
+  catch (e) { quoteChecks = [{ name: "quote check", status: "fail", detail: (e as Error).message }]; }
+  quoteBusy = false;
+  render();
+}
+
 document.addEventListener("click", (ev) => {
+  if ((ev.target as HTMLElement).closest("#verify-quote")) { runQuoteCheck(); return; }
   const t = ev.target as HTMLElement;
   const v = t.closest<HTMLElement>("[data-verify]");
   if (v) void verifyRow(Number(v.dataset.verify));

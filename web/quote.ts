@@ -1,0 +1,139 @@
+// "Verify hardware quote »": every check runs in the visitor's browser.
+// Green only for what was actually recomputed or fetched; missing inputs are grey.
+import { sha256, sha512 } from "@noble/hashes/sha2.js";
+import { bytesToHex, hexToBytes, utf8ToBytes } from "@noble/hashes/utils.js";
+import bs58 from "bs58";
+import { rpc } from "./chain.ts";
+
+export type QuoteStatus = "ok" | "fail" | "skip" | "pending";
+export type QuoteCheck = { name: string; status: QuoteStatus; detail: string };
+export type QuoteAttestation = {
+  signer_pubkey: string; verifier_program: string; measurement: string | null;
+  quote_hex?: string; report_data?: string; slot_hash?: string; nonce?: string; challenge_tx?: string | null;
+};
+type Dcap = {
+  verified?: unknown; tcb_status?: unknown; pck_chain_ok?: unknown; quote_signature_ok?: unknown;
+  qe_report_ok?: unknown; tool?: unknown; mrtd?: unknown; report_data?: unknown;
+};
+
+const DOMAIN = "solana-confidential-compute/v1/report-data";
+const cat = (...xs: Uint8Array[]) => {
+  const o = new Uint8Array(xs.reduce((n, x) => n + x.length, 0));
+  let i = 0;
+  for (const x of xs) { o.set(x, i); i += x.length; }
+  return o;
+};
+const short = (s: string, n = 8) => (s.length > 2 * n + 1 ? `${s.slice(0, n)}…${s.slice(-n)}` : s);
+const norm = (h: unknown) => String(h ?? "").toLowerCase().replace(/^0x/, "");
+
+/** Mirrors src/attestation.ts expectedReportData (gpu_rim = model = 0^32 for a CPU-only workload):
+ *  SHA-512(u32le(len(domain)) || domain || signer || SHA-256(signer||slot_hash||0^32||0^32) || slot_hash || 0^32 || 0^32 || nonce) */
+export function expectedReportData(signerB58: string, slotHashHex: string, nonceHex: string): string {
+  const signer = bs58.decode(signerB58), slot = hexToBytes(slotHashHex), nonce = hexToBytes(nonceHex), z = new Uint8Array(32);
+  const domain = utf8ToBytes(DOMAIN);
+  const len = new Uint8Array([domain.length & 0xff, (domain.length >> 8) & 0xff, 0, 0]);
+  return bytesToHex(sha512(cat(len, domain, signer, sha256(cat(signer, slot, z, z)), slot, z, z, nonce)));
+}
+
+/** Version-aware TD report body offset (like reportDataFromQuote, which assumes v4):
+ *  v4: 48-byte header then body; v5: header + u16 body type + u32 body size = 54.
+ *  Body: MRTD @136..184, REPORTDATA @520..584. */
+export function parseQuote(hex: string): { version: number; bytes: number; mrtd: string; reportData: string } | { error: string } {
+  let q: Uint8Array;
+  try { q = hexToBytes(hex); } catch { return { error: "quote_hex is not valid hex" }; }
+  if (q.length < 2) return { error: "quote is empty" };
+  const version = q[0] | (q[1] << 8);
+  const body = version === 4 ? 48 : version === 5 ? 54 : -1;
+  if (body < 0) return { error: `unsupported quote version ${version}` };
+  if (q.length < body + 584) return { error: `quote too short (${q.length} bytes) for a v${version} TD report` };
+  return { version, bytes: q.length, mrtd: bytesToHex(q.subarray(body + 136, body + 184)), reportData: bytesToHex(q.subarray(body + 520, body + 584)) };
+}
+
+export async function verifyQuote(a: QuoteAttestation, rpcUrl: string): Promise<QuoteCheck[]> {
+  const out: QuoteCheck[] = [];
+
+  // (1) REPORT_DATA recomputed from signer + on-chain challenge
+  let expected: string | null = null;
+  if (!a.slot_hash || !a.nonce) out.push({ name: "REPORT_DATA binding", status: "skip", detail: "attestation has no slot_hash/nonce: nothing to recompute" });
+  else {
+    try {
+      expected = expectedReportData(a.signer_pubkey, a.slot_hash, a.nonce);
+      const stored = norm(a.report_data);
+      out.push(!stored
+        ? { name: "REPORT_DATA binding", status: "skip", detail: `recomputed ${short(expected)}, but attestation.json has no report_data to compare` }
+        : stored === expected
+          ? { name: "REPORT_DATA binding", status: "ok", detail: `SHA-512(domain, signer ${short(a.signer_pubkey, 6)}, slot_hash, nonce) = ${short(expected)} = attestation.report_data` }
+          : { name: "REPORT_DATA binding", status: "fail", detail: `recomputed ${short(expected)} ≠ attestation.report_data ${short(stored)}` });
+    } catch (e) {
+      out.push({ name: "REPORT_DATA binding", status: "fail", detail: `cannot recompute: ${(e as Error).message}` });
+    }
+  }
+
+  // (2) fields extracted from the raw quote bytes
+  let fromQuote: { mrtd: string; reportData: string } | null = null;
+  if (!a.quote_hex) out.push({ name: "quote fields", status: "skip", detail: "no quote_hex in attestation.json" });
+  else {
+    const p = parseQuote(a.quote_hex);
+    if ("error" in p) out.push({ name: "quote fields", status: "fail", detail: p.error });
+    else {
+      fromQuote = p;
+      const rdRef = expected ?? norm(a.report_data);
+      const rdOk = !!rdRef && p.reportData === rdRef;
+      const m = norm(a.measurement);
+      const mOk = !!m && p.mrtd === m;
+      const parts = [
+        rdRef ? `REPORT_DATA ${rdOk ? "=" : "≠"} ${expected ? "recomputed" : "stored"} value` : "REPORT_DATA: nothing to compare",
+        m ? `MRTD ${short(p.mrtd)} ${mOk ? "=" : "≠"} attestation.measurement` : `MRTD ${short(p.mrtd)} (no measurement to compare)`,
+      ];
+      const status: QuoteStatus = (rdRef && !rdOk) || (m && !mOk) ? "fail" : rdOk || mOk ? "ok" : "skip";
+      out.push({ name: "quote fields", status, detail: `${p.bytes}-byte v${p.version} quote: ${parts.join("; ")}` });
+    }
+  }
+
+  // (3) challenge tx exists on devnet and called the verifier program
+  if (!a.challenge_tx) out.push({ name: "challenge tx", status: "skip", detail: "no challenge_tx (offline run)" });
+  else {
+    try {
+      const t = await rpc(rpcUrl, "getTransaction", [a.challenge_tx, { encoding: "jsonParsed", maxSupportedTransactionVersion: 0, commitment: "confirmed" }]);
+      if (!t) out.push({ name: "challenge tx", status: "fail", detail: `${short(a.challenge_tx)} not found on devnet` });
+      else {
+        const ixs: any[] = [...(t.transaction?.message?.instructions ?? []), ...(t.meta?.innerInstructions ?? []).flatMap((i: any) => i.instructions ?? [])];
+        const called = ixs.some((ix) => ix.programId === a.verifier_program);
+        out.push(t.meta?.err
+          ? { name: "challenge tx", status: "fail", detail: `${short(a.challenge_tx)} failed on-chain` }
+          : called
+            ? { name: "challenge tx", status: "ok", detail: `${short(a.challenge_tx)} confirmed in slot ${t.slot}, calls verifier ${short(a.verifier_program, 6)}` }
+            : { name: "challenge tx", status: "fail", detail: `${short(a.challenge_tx)} does not call verifier ${short(a.verifier_program, 6)}` });
+      }
+    } catch (e) {
+      out.push({ name: "challenge tx", status: "skip", detail: `could not reach devnet RPC (${(e as Error).message}); retry` });
+    }
+  }
+
+  // (4) Intel DCAP result produced off-chain (data/dcap.json), cross-checked against the quote
+  out.push(await dcapCheck(fromQuote));
+  return out;
+}
+
+async function fetchJson(path: string): Promise<unknown | null> {
+  try {
+    const r = await fetch(path, { cache: "no-store" });
+    if (!r.ok) return null;
+    return await r.json(); // Vite answers a missing file with index.html: json() throws -> null
+  } catch { return null; }
+}
+
+async function dcapCheck(fromQuote: { mrtd: string; reportData: string } | null): Promise<QuoteCheck> {
+  const d = (await fetchJson("/dcap.json")) as Dcap | null;
+  if (!d || typeof d !== "object") return { name: "Intel signature check", status: "pending", detail: "pending: no Intel DCAP result published (data/dcap.json)" };
+  const hasCollateral = (await fetchJson("/dcap-collateral.json")) !== null;
+  const flags = { verified: d.verified, pck_chain_ok: d.pck_chain_ok, quote_signature_ok: d.quote_signature_ok, qe_report_ok: d.qe_report_ok };
+  const flagText = Object.entries(flags).map(([k, v]) => `${k}=${v === true ? "true" : v === false ? "false" : "missing"}`).join(", ");
+  const tool = typeof d.tool === "string" && d.tool ? d.tool : "unknown tool";
+  const head = `verified off-chain with ${tool}${hasCollateral ? ", collateral included for re-check" : " (no collateral file published)"}; tcb_status=${String(d.tcb_status ?? "missing")}; ${flagText}`;
+  if (!fromQuote) return { name: "Intel signature check", status: "fail", detail: `${head}; cannot cross-check: quote fields unavailable` };
+  const mOk = norm(d.mrtd) === fromQuote.mrtd, rOk = norm(d.report_data) === fromQuote.reportData;
+  const cross = `mrtd ${mOk ? "=" : "≠"} quote, report_data ${rOk ? "=" : "≠"} quote`;
+  const allTrue = Object.values(flags).every((v) => v === true);
+  return { name: "Intel signature check", status: allTrue && mOk && rOk ? "ok" : "fail", detail: `${head}; ${cross}` };
+}

@@ -3,7 +3,7 @@ export type Transfer = { mint: string | null; amountBaseUnits: string; destinati
 export type ParsedTx = { found: boolean; err: unknown; memos: string[]; transfers: Transfer[] };
 
 // Public devnet RPC rate-limits bursts (HTTP 429): retry with backoff.
-async function rpc(url: string, method: string, params: unknown[], tries = 6): Promise<any> {
+export async function rpc(url: string, method: string, params: unknown[], tries = 6): Promise<any> {
   for (let i = 0; ; i++) {
     try {
       return await rpcOnce(url, method, params);
