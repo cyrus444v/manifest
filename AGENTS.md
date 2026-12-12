@@ -5,31 +5,29 @@ deterministic harness decides; every decision becomes a signed, hash-chained
 receipt anchored on Solana devnet. Deadline: submissions close 17:45 today.
 Priority: a working 5-minute live demo. Small, runnable steps.
 
-## Coordination protocol (read before every task)
-1. **Git is the sync layer.** Each agent works in its OWN git worktree + branch:
-   - Claude Code: `manifest/` on `main`
-   - Cursor/Grok: `manifest-grok/` on `grok/*` branches (`git worktree list`)
-   Never edit the other agent's worktree folder.
-2. **Claim before you code.** Pick a task in `TASKS.md`, set `owner` + `status: in-progress`,
-   commit that line alone (`chore(tasks): claim T#`). Only touch paths listed under the task's `owns`.
-   Need a file you don't own? Add a note under the task (`needs:`) instead of editing it.
-3. **Sync often.** Before starting and before each commit: `git fetch . main:main 2>/dev/null; git rebase main`
-   (same machine, shared .git: branches are visible instantly, no push needed).
-   Claude Code merges `grok/*` into `main` when a task is `status: review`.
-4. **Small commits**, message prefix = task id (`T3: verify button`). Keep `npm test` green.
-5. **Frozen contracts** (below) change only via a TASKS.md note + owner OK. Don't refactor others' code.
-6. Never commit secrets: keys live in `.keys/` and `.env` (gitignored). Never print them.
-7. When done: `status: review`, one-line result under the task. Keep notes terse (token budget).
+## Coordination protocol (models are swapped at random — any agent may pick up any task)
+0. **Start of session:** read the `HANDOFF` block at the top of `TASKS.md`, run `git status` + `git log --oneline -5`.
+   If the tree is dirty, a previous agent was cut off: inspect `git diff`, finish or commit it as `wip:` first.
+1. **Git is the sync layer.** Default: one folder `manifest/` on `main`, agents take turns.
+   Only if two agents run AT THE SAME TIME, the second uses worktree `manifest-grok/` on a `<agent>/<task>` branch,
+   rebases on `main` before each commit (`git rebase main`; shared .git, no push needed) and whoever is in `main` merges it.
+2. **Claim before you code:** in `TASKS.md` set `owner: <agent-name>` + `status: in-progress`. Touch only paths under the task's `owns`;
+   need another file → add `needs:` under the task. A claim older than your session with no matching commits is stale: take it over.
+3. **Small commits** prefixed with the task id (`T3: verify button`). Keep `npm test` green.
+4. **End of session (mandatory, even if out of tokens soon):** commit everything, then rewrite the `HANDOFF` block
+   (≤8 lines: done / next / gotchas / how to run). Next agent must be able to continue without re-reading code.
+5. **Frozen contracts** (below) change only with a TASKS.md note. Don't refactor code outside your task.
+6. Never commit or print secrets: keys in `.keys/` and `.env` (gitignored).
 
 ## Layout
 ```
-src/harness/   deterministic rules (no LLM)          owner: claude
-src/agent/     Claude tool-use loop (AGENT=live|replay)  owner: claude
-src/signer/    Signer: MockSigner | EnclaveSigner (SIGNER=mock|enclave)  owner: claude
-src/receipts/  canonical JSON, receipts, offline verify   owner: claude (FROZEN contract)
-src/solana/    devnet memo anchor + USDC pay            owner: claude
-src/attestation/ Mode A registration (time-boxed)       owner: claude
-web/           verification page (Vite, vanilla TS)    owner: see TASKS.md
+src/harness/   deterministic rules (no LLM)
+src/agent/     Claude tool-use loop (AGENT=live|replay)
+src/signer/    Signer: MockSigner | EnclaveSigner (SIGNER=mock|enclave)
+src/receipts/  canonical JSON, receipts, offline verify (FROZEN contract)
+src/solana/    devnet memo anchor + USDC pay
+src/attestation/ Mode A registration (time-boxed)
+web/           verification page (Vite, vanilla TS)
 fixtures/      seeded emails, master data, recorded runs
 data/          runtime output: receipts.jsonl, attestation.json (gitignored)
 ```

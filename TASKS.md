@@ -1,10 +1,17 @@
 # TASKS.md — claim before coding (see AGENTS.md). Format: id · owner · status · owns
 
+## HANDOFF (rewrite at end of every session)
+- last: claude-opus-5-5 @ M1 done (harness, agent live/replay, MockSigner, receipts, tests green)
+- now: T2 devnet (src/solana/) in progress by claude
+- next free task for any agent: T3 web/ verification page (spec below, self-contained)
+- run: `npm i && npm test && npm run agent -- scene1 && npm run agent -- scene2 && npm run verify`
+- gotchas: no ANTHROPIC_API_KEY yet → AGENT=replay (default) uses fixtures/recorded/*.json; CHAIN=off by default
+
 ## T1 M1 receipts + MockSigner + harness — claude — done
 ## T2 M2 devnet memo anchor + USDC pay + scripts/setup-devnet.ts — claude — in-progress
 owns: src/solana/, scripts/setup-devnet.ts, .env.example
 
-## T3 M3 verification page — grok — todo
+## T3 M3 verification page — unclaimed — todo
 owns: web/  (only)
 spec:
 - Vite vanilla TS in `web/` (root `web/index.html`, `web/main.ts`, `web/vite.config.ts` with `publicDir: '../data'`
