@@ -1,20 +1,19 @@
 # TASKS.md — claim before coding (see AGENTS.md). Format: id · owner · status · owns
 
 ## HANDOFF (rewrite at end of every session)
-- T6 (cyrus): logistics rules added. Contract change: decision can be HELD; pay has `surcharges`. New scene3 (uncontracted surcharge, >threshold hold, phone-call fraud, prompt-injection lookalike domain). T3 page must render HELD as a yellow chip.
-- claude: M2 verified on devnet: scene1 paid 4.80 USDC to Northline (tx 35iVG7eAmsd1i5Ro…, transfer+memo in one tx),
-  scene2 BLOCKED x2 anchored; attacker wallet never received anything. `npm run verify` all green.
-- wallets funded: fee payer 5 SOL, treasury 20 USDC (minus 4.80). Keys in .keys/ on Vladimir's laptop only.
-- run devnet: `CHAIN=devnet npm run agent -- scene1` (then scene2/scene3); offline: default CHAIN=off
-- in progress (Vladimir): Intel TDX VM (docs/HANDOFF-vladimir.md, TEST-vm steps)
-- INNOVATION FEATURE (proposed, needs team OK): "Cheques, not keys" — see docs/INNOVATION-cheques-not-keys.md (T7)
-- next free task: T3 web/ verification page (spec below)
+- done T3 (cyrus): `npm run web` -> http://localhost:5173. Counters ALLOWED/BLOCKED/HELD + "N/N intact"; mock badge; pay rows: amount, carrier, surcharges; BLOCKED/HELD: fired rule + detail. Offline checks (hash, sig + attested key, chain link vs prev row's stored AND recomputed hash) auto-run on load -> tamper = red hash, red next-row link, red banner.
+- "Verify" per row adds devnet memo/USDC check (VITE_RPC_URL) + attestation PDA check; rows without anchor_tx hide Explorer and show on-chain "skipped" (grey). On-chain path NOT yet clicked against a real devnet run: do that first.
+- tamper demo (offline data): `sed -i '' '4s/"amount_usdc":"4\.80","mint"/"amount_usdc":"9.80","mint"/' data/receipts.jsonl` then Reload. web typecheck: `npx tsc -p web/tsconfig.json`.
+- claude: M2 verified on devnet: scene1 paid 4.80 USDC to Northline (tx 35iVG7eAmsd1i5Ro…, transfer+memo in one tx), scene2 BLOCKED x2 anchored. Wallets funded; keys in .keys/ on Vladimir's laptop only.
+- run: offline `rm -rf data && for s in scene1 scene2 scene3; do AGENT=replay CHAIN=off npm run agent -- $s; done`; devnet `CHAIN=devnet npm run agent -- scene1` (then scene2/scene3).
+- in progress (Vladimir): Intel TDX VM (docs/HANDOFF-vladimir.md). Proposed, needs team OK: "Cheques, not keys" (docs/INNOVATION-cheques-not-keys.md, T7).
+- next free: T5 (npm run demo + README + backup video). Attestation PDA layout still unknown (T4).
 
 ## T1 M1 receipts + MockSigner + harness — claude — done
 ## T2 M2 devnet memo anchor + USDC pay + scripts/setup-devnet.ts — claude — done (verified on devnet)
 owns: src/solana/, scripts/setup-devnet.ts, .env.example
 
-## T3 M3 verification page — cyrus — in-progress
+## T3 M3 verification page — cyrus — done
 owns: web/  (only); needs: package.json "web" script
 spec:
 - Vite vanilla TS in `web/` (root `web/index.html`, `web/main.ts`, `web/vite.config.ts` with `publicDir: '../data'`
