@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import { homedir } from "node:os";
 import path from "node:path";
+import { mkdirSync, writeFileSync } from "node:fs";
 import bs58 from "bs58";
 import {
   Connection, Ed25519Program, Keypair, PublicKey, SYSVAR_INSTRUCTIONS_PUBKEY,
@@ -24,6 +25,16 @@ export const vaultPda = () => pda("vault-token");
 export const carrierPda = (carrierId: string) => pda("carrier", carrierId);
 export const agreementPda = (shipmentId: string) => pda("agreement", shipmentId);
 export const invoicePda = (invoiceId: string) => pda("invoice", invoiceId);
+export const LAST_RECEIPT_HASH_OFFSET = 72; // Anchor discriminator + authority + harness key.
+export function writeProgramMetadata() {
+  mkdirSync("data", { recursive: true });
+  writeFileSync("data/program.json", `${JSON.stringify({
+    program_id: PROGRAM_ID.toBase58(),
+    state_account: configPda().toBase58(),
+    last_receipt_hash_offset: LAST_RECEIPT_HASH_OFFSET,
+    vault: vaultPda().toBase58(),
+  }, null, 2)}\n`);
+}
 
 const disc = (name: string) => createHash("sha256").update(`global:${name}`).digest().subarray(0, 8);
 const str = (value: string) => {
@@ -90,11 +101,23 @@ export class ProgramChain implements Chain {
     const conn = new Connection(RPC_URL, "confirmed");
     const feePayer = loadKeypair(feePayerPath());
     const mint = new PublicKey(process.env.USDC_MINT ?? "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU");
-    const config = await conn.getAccountInfo(configPda());
+    let config = await conn.getAccountInfo(configPda());
     if (!config || !config.owner.equals(PROGRAM_ID)) throw new Error("Manifest program config is not initialized; run scripts/deploy-program.ts");
-    if (!Buffer.from(config.data.subarray(40, 72)).equals(Buffer.from(harnessPubkey))) {
-      throw new Error("Program harness key differs from receipt signer; run scripts/deploy-program.ts to register it");
+    const wanted = Buffer.from(harnessPubkey);
+    if (!Buffer.from(config.data.subarray(40, 72)).equals(wanted)) {
+      const waitMs = Number(process.env.PROGRAM_KEY_WAIT_MS ?? "0");
+      log(`[chain] harness key ${new PublicKey(harnessPubkey).toBase58()} needs registration. On the authority machine run: npx tsx scripts/deploy-program.ts --set-harness-key ${new PublicKey(harnessPubkey).toBase58()}`);
+      const deadline = Date.now() + Math.max(0, waitMs);
+      while (Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 5000));
+        config = await conn.getAccountInfo(configPda());
+        if (config && Buffer.from(config.data.subarray(40, 72)).equals(wanted)) break;
+      }
+      if (!config || !Buffer.from(config.data.subarray(40, 72)).equals(wanted)) {
+        throw new Error("Program harness key differs from this receipt signer; register the printed key and rerun with PROGRAM_KEY_WAIT_MS=300000");
+      }
     }
+    writeProgramMetadata();
     log(`[chain] program ${PROGRAM_ID.toBase58()} devnet ${RPC_URL} vault=${vaultPda().toBase58()}`);
     return new ProgramChain(conn, feePayer, mint);
   }

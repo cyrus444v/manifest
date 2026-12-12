@@ -17,11 +17,27 @@ import { toBaseUnits } from "../src/harness/harness.ts";
 import { loadKeypair, RPC_URL, withRetry } from "../src/solana/chain.ts";
 import {
   PROGRAM_ID, configPda, vaultPda, feePayerPath, initializeIx, setHarnessKeyIx,
-  upsertCarrierIx, upsertAgreementIx,
+  upsertCarrierIx, upsertAgreementIx, writeProgramMetadata,
 } from "../src/solana/program.ts";
 
 if (RPC_URL !== "https://api.devnet.solana.com" && !/devnet/i.test(RPC_URL)) {
-  throw new Error("T12 deploy script is devnet-only; set RPC_URL to a devnet endpoint");
+  throw new Error("T13 deploy script is devnet-only; set RPC_URL to a devnet endpoint");
+}
+const cliArgs = process.argv.slice(2);
+const rotateAt = cliArgs.indexOf("--set-harness-key");
+if (rotateAt >= 0) {
+  const value = cliArgs[rotateAt + 1];
+  if (!value) throw new Error("Usage: --set-harness-key <runtime TDX public key>");
+  const newKey = new PublicKey(value);
+  const fee = loadKeypair(feePayerPath());
+  const conn = new Connection(RPC_URL, "confirmed");
+  const config = await conn.getAccountInfo(configPda());
+  if (!config || !config.owner.equals(PROGRAM_ID)) throw new Error("Program config missing");
+  if (!Buffer.from(config.data.subarray(8, 40)).equals(fee.publicKey.toBuffer())) throw new Error("This wallet is not the config authority");
+  const tx = await sendAndConfirmTransaction(conn, new Transaction().add(setHarnessKeyIx(fee.publicKey, newKey)), [fee], { commitment: "confirmed" });
+  writeProgramMetadata();
+  console.log(`set_harness_key ${newKey.toBase58()}: https://explorer.solana.com/tx/${tx}?cluster=devnet`);
+  process.exit(0);
 }
 const feePath = feePayerPath();
 const programKeyPath = process.env.MANIFEST_PROGRAM_KEYPAIR ?? ".keys/manifest-program-t13.json";
@@ -82,6 +98,7 @@ if (!config) {
     await send("set_harness_key", [setHarnessKeyIx(fee.publicKey, harnessKey)]);
   }
 }
+writeProgramMetadata();
 
 const master = JSON.parse(readFileSync("fixtures/masterdata.json", "utf8")) as {
   carriers: Record<string, { wallet: string }>;

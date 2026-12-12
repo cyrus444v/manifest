@@ -65,7 +65,7 @@ const envFile = path.join(ROOT, ".env");
 if (existsSync(envFile))
   for (const l of readFileSync(envFile, "utf8").split("\n")) {
     const m = /^\s*([A-Z0-9_]+)\s*=\s*["']?(.*?)["']?\s*$/.exec(l);
-    if (m && m[2].length >= 16) secrets.push([`.env:${m[1]}`, m[2]]);
+    if (m && m[1] !== "USDC_MINT" && m[2].length >= 16) secrets.push([`.env:${m[1]}`, m[2]]);
   }
 const keysDir = path.join(ROOT, ".keys");
 if (existsSync(keysDir))

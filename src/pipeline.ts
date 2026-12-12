@@ -38,6 +38,9 @@ export async function makeContext(log = console.log) {
       signer.attestation.treasury_owner = signer.attestation.signer_pubkey;
     } else chain = await DevnetChain.fromEnv(log);
   } else if (process.env.CHAIN === "program") {
+    if (process.env.PROGRAM_REQUIRE_TDX === "1" && signer.attestation.mock) {
+      throw new Error("PROGRAM_REQUIRE_TDX=1 refuses a mock signer");
+    }
     const { ProgramChain } = await import("./solana/program.ts");
     chain = await ProgramChain.fromEnv(signer.publicKey(), log);
   }
