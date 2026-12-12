@@ -1,8 +1,10 @@
 {
   "name": "manifest",
   "version": "0.1.0",
-  "private": true,
+  "description": "Trust layer for AI agents that move money: harness in an Intel TDX confidential VM, every decision signed and recorded on Solana, key verified with Solana Confidential Compute.",
   "type": "module",
+  "private": true,
+  "engines": { "node": ">=24" },
   "scripts": {
     "agent": "tsx src/run.ts",
     "demo": "tsx scripts/demo.ts",
@@ -10,7 +12,9 @@
     "verify": "tsx scripts/verify-local.ts",
     "test": "tsx --test test/*.test.ts",
     "web": "vite web",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "attest:test": "node --env-file-if-exists=.env src/attest-cli.ts",
+    "attest:mock": "node --env-file-if-exists=.env src/attest-cli.ts --mock"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

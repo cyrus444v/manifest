@@ -161,3 +161,9 @@ vite.config.ts.timestamp-*
 data/
 *.keypair.json
 fixtures/recorded/*.live
+# Secrets (Manifest)
+.env
+*keypair*.json
+id.json
+/attestation.json
+quote*.bin
