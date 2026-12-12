@@ -16,7 +16,7 @@ import { getSigner } from "../src/signer/index.ts";
 import { toBaseUnits } from "../src/harness/harness.ts";
 import { loadKeypair, RPC_URL, withRetry } from "../src/solana/chain.ts";
 import {
-  PROGRAM_ID, configPda, vaultPda, feePayerPath, initializeIx, setHarnessKeyIx,
+  PROGRAM_ID, configPda, vaultPda, carrierPda, agreementPda, feePayerPath, initializeIx, setHarnessKeyIx,
   upsertCarrierIx, upsertAgreementIx, writeProgramMetadata,
 } from "../src/solana/program.ts";
 
@@ -81,6 +81,8 @@ if (!args.has("--skip-deploy")) {
 console.log(`Program: https://explorer.solana.com/address/${PROGRAM_ID.toBase58()}?cluster=devnet`);
 
 const send = (label: string, ixs: Transaction["instructions"]) => withRetry(async () => {
+  // Public devnet RPC throttles bursts of transactions during account seeding.
+  await new Promise((resolve) => setTimeout(resolve, 1500));
   const tx = await sendAndConfirmTransaction(conn, new Transaction().add(...ixs), [fee], { commitment: "confirmed" });
   console.log(`${label}: https://explorer.solana.com/tx/${tx}?cluster=devnet`);
   return tx;
@@ -108,14 +110,23 @@ const master = JSON.parse(readFileSync("fixtures/masterdata.json", "utf8")) as {
     allowed_surcharges: Record<string, string>;
   }>;
 };
-for (const [id, carrier] of Object.entries(master.carriers)) {
+const carriers = Object.entries(master.carriers);
+const agreements = Object.entries(master.agreements);
+const carrierAccounts = await withRetry(() => conn.getMultipleAccountsInfo(
+  carriers.flatMap(([id, carrier]) => [carrierPda(id), getAssociatedTokenAddressSync(mint, new PublicKey(carrier.wallet))]),
+), "existing carrier accounts", 12);
+const agreementAccounts = await withRetry(() => conn.getMultipleAccountsInfo(
+  agreements.map(([shipment]) => agreementPda(shipment)),
+), "existing agreement accounts", 12);
+for (const [index, [id, carrier]] of carriers.entries()) {
   const wallet = new PublicKey(carrier.wallet);
-  await send(`carrier ${id}`, [upsertCarrierIx(fee.publicKey, id, wallet)]);
-  await send(`carrier ATA ${id}`, [createAssociatedTokenAccountIdempotentInstruction(
+  if (!carrierAccounts[index * 2]) await send(`carrier ${id}`, [upsertCarrierIx(fee.publicKey, id, wallet)]);
+  if (!carrierAccounts[index * 2 + 1]) await send(`carrier ATA ${id}`, [createAssociatedTokenAccountIdempotentInstruction(
     fee.publicKey, getAssociatedTokenAddressSync(mint, wallet), wallet, mint,
   )]);
 }
-for (const [shipment, agreement] of Object.entries(master.agreements)) {
+for (const [index, [shipment, agreement]] of agreements.entries()) {
+  if (agreementAccounts[index]) continue;
   const cap = Object.values(agreement.allowed_surcharges).reduce((sum, amount) => sum + toBaseUnits(amount), 0n);
   await send(`agreement ${shipment}`, [upsertAgreementIx(
     fee.publicKey, shipment, agreement.carrier_id, toBaseUnits(agreement.agreed_price_usdc), cap,

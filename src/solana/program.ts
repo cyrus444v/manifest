@@ -13,7 +13,7 @@ import { memoFor, type Envelope } from "../receipts/receipts.ts";
 import type { Chain } from "../pipeline.ts";
 import { loadKeypair, memoIx, RPC_URL, withRetry } from "./chain.ts";
 
-export const PROGRAM_ID = new PublicKey(process.env.MANIFEST_PROGRAM_ID ?? "Bb8dBf17ikGc8XNrS8kMXob56SBHUuNsEhzbrWrLMY9z");
+export const PROGRAM_ID = new PublicKey(process.env.MANIFEST_PROGRAM_ID ?? "GBXMus5xn5KBH4L73WoeCvXsyH7aFqB2UmpG55iut6uV");
 export const VERIFIER_PROGRAM_ID = new PublicKey("EKfHCTnsbRQfURsdmzkmuoxUx7DVt8WsQ5X7t49ZZZh");
 export const feePayerPath = () => process.env.FEE_PAYER_KEYPAIR ?? path.join(homedir(), ".config/solana/id.json");
 export const pda = (...seeds: (string | Buffer | Uint8Array)[]) => PublicKey.findProgramAddressSync(

@@ -122,7 +122,7 @@ needs: TASKS.md claim and handoff updates
 - Add signed POD fixtures, signer script, scene4 replay, and focused tests. Receipt contract remains frozen.
 - Done: `npx tsx scripts/sign-pods.ts` regenerates public keys and signatures with private keys discarded; scene4 deliberately retains the stale signature.
 
-## T13 on-chain enforcement — owner: codex — status: done
+## T13 on-chain enforcement — owner: codex — status: in-progress (final laptop deployment)
 owns: programs/, src/solana/program.ts, scripts/deploy-program.ts, CHAIN=program branch in src/pipeline.ts, test/program*, TASKS.md
 needs: scripts/publish-web.mjs (exclude public USDC_MINT from secret-value scan so signed receipts can ship)
 - Anchor program: signature introspection, receipt chain, allowlisted recipient, contract amount cap, duplicate invoice guard, vault USDC transfer, optional attestation PDA, authority key rotation.
@@ -131,3 +131,4 @@ needs: scripts/publish-web.mjs (exclude public USDC_MINT from secret-value scan 
 - Priority 1 done: program Bb8dBf17ikGc8XNrS8kMXob56SBHUuNsEhzbrWrLMY9z paid scene1 48,000 test USDC in tx 5FYxRw3N11m8C6kH5dk73cUQprB7t39RVqKsCDftfsDcXgQaqNrUdZWKwcTm2u8kxcB8M8xMngYTSEiqq3Z4DU3t; invoice PDA exists and vault fell to 952,000.
 - Priority 2 done: devnet simulation with the configured harness signature and attacker recipient 2CaxfsH13oLRvm28AkBB8of9jzGyA83AJRXfLM7CYsFF fails `WrongRecipient` (Anchor error 6009); wrong signer, broken chain, overpay, and duplicate invoice probes also reject.
 - Priority 3 done: `data/program.json` (ignored runtime artifact) contains program ID, state PDA, hash offset 72, and vault; `CHAIN=program` writes it automatically. `--set-harness-key` registers the in-memory TDX public key while the agent waits. `npm run publish:web -- --build-only` includes program.json. `CHAIN=off` and `CHAIN=devnet` remain available.
+- Final run change: deploy a fresh program and fund its vault from this laptop; VM only pulls code, installs npm dependencies, pays transaction fees, and runs `CHAIN=program`. Laptop retains program authority and rotates the runtime TDX harness public key.
