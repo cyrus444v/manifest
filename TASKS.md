@@ -4,7 +4,7 @@
 - Done T9 (codex): each agreement has a consignee public key; signed PODs are verified by the harness before pay. Scene4's forged DELIVERED feed blocks on `delivery_signature_valid`.
 - T9 checks: `npm test` (11 pass), `npm run typecheck`, and replay scenes 1-4 plus `npm run verify` pass. Scene1 pay ALLOWED; scene2 pay BLOCKED; scene3 pay BLOCKED/HELD/BLOCKED/BLOCKED; scene4 pay BLOCKED.
 - Run offline: `rm -rf data && for s in scene1 scene2 scene3 scene4; do AGENT=replay CHAIN=off npm run agent -- "$s"; done && npm run verify`.
-- T8 (cyrus, in progress): web snapshot builds with `npm run publish:web -- --build-only`; deployment target pending because demo3.ai-vance.de serves another app.
+- Done T8 (cyrus): page live at https://demo3.ai-vance.de (replaced dealt) with replay data scenes 1-3. After the final run: `npm run publish:web` (rebuild + rsync, needs SSH to host), then click Verify on a pay row. Rollback/details under T8.
 - T3 web: `npm run web`; real devnet on-chain checks were clicked (8/8 green, including the 4.80 USDC transfer); tampering a receipt caused a red banner.
 - T5: demo command and README are done; backup video still needs recording.
 - T4: TDX VM `manifest-tdx` RUNNING in us-central1-a; registration blocked by missing BackendPolicy PDA. Stop the VM after demo with `gcloud compute instances stop manifest-tdx --zone=us-central1-a`.
@@ -50,11 +50,12 @@ owns: src/harness/, src/agent/tools.ts, fixtures/, test/, src/pipeline.ts (HELD 
 owns: src/solana/chain.ts (issueCheque/submitCheque), src/agent/tools.ts (submit_payment), scripts/attacker.ts, fixtures (scene2b)
 spec: docs/INNOVATION-cheques-not-keys.md §7
 
-## T8 hosted verification page — cyrus — in-progress
+## T8 hosted verification page — cyrus — done
 owns: web/, scripts/publish-web.*, package.json "publish:web" script, TASKS.md
 - static snapshot of web/ + data/receipts.jsonl + data/attestation.json; devnet checks run live in the visitor's browser
-- `npm run publish:web` = rebuild from current data/ + deploy. Target: demo3.ai-vance.de is already used by another app ("dealt") -> hosting decision pending with cyrus
-- done: `npm run publish:web -- --build-only` -> web/dist (index.html, 1 js, receipts.jsonl, attestation.json); allowlist + .env/.keys scan. Deploy step = TODO once target is chosen.
+- live: https://demo3.ai-vance.de (replaced the "dealt" demo, cyrus' decision). Host 46.224.24.118: Caddy block demo3 -> container manifest-web (nginx:alpine, /var/www/manifest-demo3 ro).
+  dealt containers demo3-web/demo3-api still run, unrouted; rollback = restore /opt/caddy/Caddyfile.bak-T8-20261212-135339 (cat > Caddyfile, keep inode) + `docker exec caddy caddy reload --config /etc/caddy/Caddyfile`.
+- `npm run publish:web` = validate data/ + build web/dist (allowlist: index.html, assets/*.js|css, the 2 data files; .env/.keys scan) + rsync. `-- --build-only` skips upload. Needs SSH to the host.
 
 ## T10 TDX signer — claude — in-progress
 owns: src/signer/, src/run.ts, scripts/verify-quote.ts

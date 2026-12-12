@@ -63,4 +63,11 @@ for (const f of files.sort()) console.log(`  ${f}  ${statSync(path.join(DIST, f)
 
 // 5. deploy
 if (process.argv.includes("--build-only")) process.exit(0);
-die("no deploy target configured yet (demo3.ai-vance.de is taken by another app); see TASKS.md T8");
+// Target: Hetzner host behind demo3.ai-vance.de. Caddy proxies demo3 -> container manifest-web
+// (nginx:alpine, serves /var/www/manifest-demo3 read-only). Needs your SSH access to that host.
+const TARGET = process.env.PUBLISH_WEB_TARGET ?? "root@46.224.24.118:/var/www/manifest-demo3/";
+console.log(`publish:web: uploading to ${TARGET}`);
+try {
+  execFileSync("rsync", ["-rz", "--delete", "--chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r", "-e", "ssh -o BatchMode=yes", `${DIST}/`, TARGET], { stdio: "inherit" });
+} catch { die("upload failed (no SSH access to the host?)"); }
+console.log("publish:web: live at https://demo3.ai-vance.de");
