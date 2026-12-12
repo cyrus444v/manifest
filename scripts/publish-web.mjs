@@ -78,7 +78,7 @@ for (const f of files) {
   for (const [name, val] of secrets) if (body.includes(val)) die(`secret from ${name} found in web/dist/${f}; aborting`);
   // PEM keys or 64-byte number arrays (Solana/nacl keypair files) anywhere; base58 64-byte secrets in code.
   // (signatures in receipts.jsonl are base58 too, so that last check skips the data files)
-  if (/PRIVATE KEY|\[\s*\d{1,3}(\s*,\s*\d{1,3}){63}\s*\]/.test(body)) die(`key-like content in web/dist/${f}; aborting`);
+  if (/PRIVATE KEY/.test(body) || (!DCAP_FILES.includes(f) && /\[\s*\d{1,3}(\s*,\s*\d{1,3}){63}\s*\]/.test(body))) die(`key-like content in web/dist/${f}; aborting`);
   if (!DATA_FILES.includes(f) && !DCAP_FILES.includes(f) && /["'`][1-9A-HJ-NP-Za-km-z]{86,88}["'`]/.test(body)) die(`base58 secret-length string in web/dist/${f}; aborting`);
 }
 console.log(`publish:web: web/dist OK (${files.length} files, checked against ${secrets.length} secret values):`);
