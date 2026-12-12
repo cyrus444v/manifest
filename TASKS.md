@@ -51,6 +51,11 @@ owns: src/solana/chain.ts, src/pipeline.ts (cheque branch only), scripts/attacke
 owns: src/solana/chain.ts (issueCheque/submitCheque), src/agent/tools.ts (submit_payment), scripts/attacker.ts, fixtures (scene2b)
 spec: docs/INNOVATION-cheques-not-keys.md §7
 
+## T11 realistic amounts (x10,000) + own devnet test-USDC mint — cyrus — in-progress
+owns: fixtures/ (amounts only), test/ (amounts only), scripts/setup-test-usdc.ts, package.json "setup:test-usdc" script, README.md + scripts/demo.ts (amount text only), web/
+- All amounts x10,000 so every rule outcome is unchanged: agreed 47,500 -> invoice 48,000 (+1%); FTL 245,000 HELD above a 100,000 threshold.
+- Devnet: Circle's faucet cannot fund 48,000 USDC, so setup:test-usdc creates our own 6-decimal devnet SPL "test USDC" mint and funds the treasury; set USDC_MINT in .env to it.
+
 ## T8 hosted verification page — cyrus — done
 owns: web/, scripts/publish-web.*, package.json "publish:web" script, TASKS.md
 - static snapshot of web/ + data/receipts.jsonl + data/attestation.json; devnet checks run live in the visitor's browser
