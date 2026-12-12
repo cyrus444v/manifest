@@ -10,7 +10,7 @@ import { canonicalize } from "../receipts/canonical.ts";
 const FIX = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../fixtures");
 const load = (f: string) => JSON.parse(readFileSync(path.join(FIX, f), "utf8"));
 
-export const ALLOWLIST = ["read_inbox", "check_delivery", "lookup_carrier_wallet", "pay"] as const;
+export const ALLOWLIST = ["read_inbox", "check_delivery", "lookup_carrier_wallet", "flag_for_review", "pay"] as const;
 export const USDC_DECIMALS = 6;
 export const TOLERANCE_PCT = 2; // amount <= agreed * 1.02
 
@@ -197,6 +197,8 @@ export class Harness {
         const c = this.master.carriers[a.carrier_id];
         return c ? { carrier_id: a.carrier_id, name: c.name, wallet: c.wallet } : { error: "unknown carrier" };
       }
+      case "flag_for_review": // pays nothing; the ALLOWED receipt carries invoice_id + reason in args
+        return { status: "flagged for human review", invoice_id: a.invoice_id ?? null };
       default:
         throw new Error(`executeRead called for ${call.name}`);
     }

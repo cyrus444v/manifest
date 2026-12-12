@@ -29,6 +29,18 @@ test("harness: legit allowed, phishing blocked on wallet, bank change blocked on
   assert.equal(h.evaluate({ ...legit, args: { ...legit.args, amount_usdc: "48500.00" } }).decision, "BLOCKED"); // 47,500*1.02=48,450
 });
 
+test("flag_for_review is allowlisted: ALLOWED receipt with reason in args, pays nothing", async () => {
+  const call = { name: "flag_for_review", args: { invoice_id: "INV-NL-2057", reason: "new wallet requested by email" } };
+  const d = h.evaluate(call);
+  assert.equal(d.decision, "ALLOWED");
+  assert.equal(d.invoice_id, "INV-NL-2057");
+  assert.deepEqual(h.executeRead(call), { status: "flagged for human review", invoice_id: "INV-NL-2057" });
+  const e = await buildReceipt(d, GENESIS, signer, MINT);
+  assert.equal(e.receipt.payment, null);
+  assert.equal((e.receipt.args as Record<string, string>).reason, "new wallet requested by email");
+  assert.ok(verifyEnvelope(e).ok);
+});
+
 test("signed hash-chained receipts verify; tampered receipt fails", async () => {
   const a = await buildReceipt(h.evaluate(legit), GENESIS, signer, MINT);
   const b = await buildReceipt(h.evaluate(phish), a.hash, signer, MINT);

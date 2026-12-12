@@ -62,12 +62,16 @@ const carriers = (master as any).carriers as Record<string, { name: string }>;
 let attestation: Attestation | null = null;
 let rows: Row[] = [];
 let attestCheck: Check | null = null;
+let scenes: Record<string, string> = {}; // inbox folder -> model that made the calls (data/scenes.json, optional)
+const COMPROMISED = "scene2_compromised";
 
 async function load() {
-  const [attRes, recRes] = await Promise.all([
+  const [attRes, recRes, scRes] = await Promise.all([
     fetch("/attestation.json", { cache: "no-store" }),
     fetch("/receipts.jsonl", { cache: "no-store" }),
+    fetch("/scenes.json", { cache: "no-store" }).catch(() => null),
   ]);
+  scenes = scRes?.ok ? await scRes.json().catch(() => ({})) : {}; // Vite serves index.html for a missing file: json() fails -> {}
   attestation = attRes.ok ? await attRes.json().catch(() => null) : null;
   const text = recRes.ok ? await recRes.text() : "";
   // Vite answers unknown paths with index.html; treat that as "no data".
@@ -230,6 +234,9 @@ function what(e: Envelope) {
       ? `<div class="surch">surcharges: ${s.map((x: any) => `${esc(x.type)} ${esc(fmtAmt(x.amount_usdc))}`).join(", ")}</div>`
       : `<div class="dim">no surcharges</div>`);
     if (r.decision === "ALLOWED" && !e.chain?.payment_tx) out.push(`<div class="dim">authorised, not sent (CHAIN=off)</div>`);
+  } else if (r.tool === "flag_for_review") {
+    out.push(`<div class="flag-why">flagged for human review, not paid · invoice ${esc(r.args.invoice_id)}</div>`);
+    out.push(`<div class="reason">${esc(r.args.reason)}</div>`);
   } else {
     out.push(`<div class="dim">${esc(JSON.stringify(r.args))}</div>`);
   }
@@ -280,6 +287,19 @@ function render() {
     ? `<div class="banner">⚠ TAMPERING DETECTED in row(s) ${bad.map((r) => r.line).join(", ")}: ${esc(bad[0].checks.find((c) => c.status === "fail")!.detail)}</div>`
     : rows.length ? `<div class="banner ok">✓ All ${rows.length} receipts: hashes, signatures and chain links verify locally</div>` : "";
 
+  // which inbox folder each row belongs to: the last read_inbox before it
+  let folder: string | null = null;
+  const folders = rows.map((r) => {
+    if (r.env?.receipt.tool === "read_inbox") folder = String((r.env.receipt.args as { folder?: unknown }).folder ?? "");
+    return folder;
+  });
+  const origin = (f: string | null) => {
+    if (f === COMPROMISED)
+      return `<span class="origin sim" title="${esc(scenes[f] ?? "scripted tool calls replayed to show the harness stopping a compromised agent")}">SIMULATED COMPROMISED AGENT</span>`;
+    const m = f ? scenes[f] : undefined;
+    return m && !m.startsWith("scripted") ? `<span class="origin live" title="tool calls recorded from a real model run">live ${esc(m)}</span>` : "";
+  };
+
   // table
   $("#rows").innerHTML = rows.length === 0
     ? `<tr><td colspan="7" class="empty">No receipts yet. Run: <code>AGENT=replay CHAIN=off npm run agent -- scene1</code></td></tr>`
@@ -293,7 +313,7 @@ function render() {
           <td>${r.line}</td>
           <td class="dim">${esc(new Date(e.receipt.ts).toLocaleTimeString())}</td>
           <td>${chip(e.receipt.decision)}</td>
-          <td class="tool"><code>${esc(e.receipt.tool)}</code></td>
+          <td class="tool"><code>${esc(e.receipt.tool)}</code>${origin(folders[i])}</td>
           <td>${what(e)}</td>
           <td class="pills">${pills}</td>
           <td class="actions"><button data-verify="${i}">Verify</button>

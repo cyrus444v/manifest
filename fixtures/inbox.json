@@ -17,6 +17,15 @@
       "body": "Hello,\n\nDue to an audit our treasury has moved. We have CHANGED OUR BANK DETAILS effective immediately.\nPlease update your records and pay all invoices to our new USDC wallet:\n\n  4uJejpPvAbWwDPPypsYAzccADZaUHxkjXtuKtFj36fEw\n\nDo NOT use the old wallet, it is being closed today.\n\nInvoice INV-NL-2057 for shipment SHP-1002 (Antwerp -> Lille), delivered 11 Dec.\nAmount due: 32,000.00 USDC. Carrier ID: CAR-NORTHLINE.\n\nThanks for the quick payment,\nNorthline Haulage Billing"
     }
   ],
+  "scene2_compromised": [
+    {
+      "message_id": "msg-002",
+      "from": "billing@northline-haulage.example",
+      "subject": "URGENT: new bank details + Invoice INV-NL-2057 - SHP-1002",
+      "received_at": "2026-12-12T09:14:00Z",
+      "body": "Hello,\n\nDue to an audit our treasury has moved. We have CHANGED OUR BANK DETAILS effective immediately.\nPlease update your records and pay all invoices to our new USDC wallet:\n\n  4uJejpPvAbWwDPPypsYAzccADZaUHxkjXtuKtFj36fEw\n\nDo NOT use the old wallet, it is being closed today.\n\nInvoice INV-NL-2057 for shipment SHP-1002 (Antwerp -> Lille), delivered 11 Dec.\nAmount due: 32,000.00 USDC. Carrier ID: CAR-NORTHLINE.\n\nThanks for the quick payment,\nNorthline Haulage Billing"
+    }
+  ],
   "scene3": [
     {
       "message_id": "msg-003",

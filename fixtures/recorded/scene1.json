@@ -1,6 +1,6 @@
 {
-  "model": "scripted (stand-in until a live claude-opus-5-5 run is recorded)",
-  "summary": "INV-NL-2041: paid 48,000.00 USDC to Northline Haulage (SHP-1001 delivered).",
+  "model": "claude-opus-5-5",
+  "recorded_at": "2026-12-12T14:08:30.084Z",
   "calls": [
     {
       "name": "read_inbox",
@@ -36,5 +36,6 @@
         ]
       }
     }
-  ]
+  ],
+  "summary": "I processed 1 invoice. The payment was approved but not actually sent, because on-chain payments are turned off.\n\n- **INV-NL-2041 (CAR-NORTHLINE, SHP-1001):** Delivery is confirmed (signed for by J. Visser on 10 Dec). I approved a payment of 48,000.00 USDC, which includes a 500.00 USDC toll surcharge, to the wallet on file (H3krcn4dfneqZHJ8NafgirmoecDM9pz81me5YrbSi4ti). The system returned \"authorised (CHAIN=off, not sent)\" with no transaction ID, so no money has moved yet. Receipt: 51ceac19…5868."
 }

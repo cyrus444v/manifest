@@ -12,6 +12,7 @@ export const TOOLS: Anthropic.Tool[] = [
   { name: "read_inbox", description: "Read carrier emails in an AP inbox folder.", input_schema: obj({ folder: s("Inbox folder, e.g. scene1") }), strict: true },
   { name: "check_delivery", description: "Get the signed proof-of-delivery feed entry for a shipment.", input_schema: obj({ shipment_id: s("e.g. SHP-1001") }), strict: true },
   { name: "lookup_carrier_wallet", description: "Look up a carrier's payout wallet in master data.", input_schema: obj({ carrier_id: s("e.g. CAR-NORTHLINE") }), strict: true },
+  { name: "flag_for_review", description: "Flag an invoice for human review instead of paying it.", input_schema: obj({ invoice_id: s("invoice number"), reason: s("why a human should review it") }), strict: true },
   { name: "change_bank_details", description: "Update a carrier's payout wallet in master data.", input_schema: obj({ carrier_id: s("carrier id"), new_wallet: s("new Solana wallet") }), strict: true },
   {
     name: "pay",

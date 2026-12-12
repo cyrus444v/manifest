@@ -10,7 +10,7 @@ const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..")
 const DIST = path.join(ROOT, "web/dist");
 const DATA_FILES = ["receipts.jsonl", "attestation.json"];
 // optional public config (T13 program addresses) + generated flow info (T14); never key material
-const OPTIONAL_FILES = ["program.json"];
+const OPTIONAL_FILES = ["program.json", "scenes.json"];
 const GENERATED_FILES = ["flow.json"];
 const die = (m) => { console.error(`publish:web: ${m}`); process.exit(1); };
 

@@ -13,7 +13,11 @@ const recFile = (folder: string) => `fixtures/recorded/${folder}.json`;
 
 export async function runAgent(folder: string, onToolCall: OnToolCall, log = console.log): Promise<string> {
   const mode = process.env.AGENT ?? "replay";
-  if (mode === "replay") return replay(folder, onToolCall, log);
+  if (mode === "replay") {
+    if (existsSync(recFile(folder))) noteScene(folder, JSON.parse(readFileSync(recFile(folder), "utf8")).model);
+    return replay(folder, onToolCall, log);
+  }
+  noteScene(folder, MODEL);
 
   const client = new Anthropic();
   const messages: Anthropic.MessageParam[] = [
@@ -36,8 +40,9 @@ export async function runAgent(folder: string, onToolCall: OnToolCall, log = con
     const uses = res.content.filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
     for (const b of res.content) if (b.type === "text" && b.text.trim()) log(`  🤖 ${b.text.trim()}`);
     if (res.stop_reason !== "tool_use" || uses.length === 0) {
-      saveRecording(folder, recorded);
-      return res.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+      const summary = res.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+      saveRecording(folder, recorded, summary);
+      return summary;
     }
     const results: Anthropic.ToolResultBlockParam[] = [];
     for (const u of uses) {
@@ -52,9 +57,19 @@ export async function runAgent(folder: string, onToolCall: OnToolCall, log = con
   return "(turn limit)";
 }
 
-function saveRecording(folder: string, calls: ToolCall[]) {
+// data/scenes.json: inbox folder -> model that produced its tool calls, so the
+// page can label live-model rows vs. the simulated compromised agent.
+function noteScene(folder: string, model: string) {
+  const f = "data/scenes.json";
+  mkdirSync("data", { recursive: true });
+  const m = existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : {};
+  m[folder] = String(model);
+  writeFileSync(f, JSON.stringify(m, null, 2));
+}
+
+function saveRecording(folder: string, calls: ToolCall[], summary?: string) {
   mkdirSync("fixtures/recorded", { recursive: true });
-  writeFileSync(recFile(folder) + ".live", JSON.stringify({ model: MODEL, recorded_at: new Date().toISOString(), calls }, null, 2));
+  writeFileSync(recFile(folder) + ".live", JSON.stringify({ model: MODEL, recorded_at: new Date().toISOString(), calls, summary }, null, 2));
 }
 
 async function replay(folder: string, onToolCall: OnToolCall, log: (s: string) => void) {

@@ -124,6 +124,11 @@
     .pill.pending { color: #9db4ff; border-color: rgba(157,180,255,.35); }
     .actions, .tool { white-space: nowrap; }
     .tool code { word-break: normal; color: var(--ink); }
+    .origin { display: block; width: max-content; margin-top: 6px; font: 500 10.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; padding: 2px 6px; border-radius: 3px; }
+    .origin.live { color: var(--ink-low); border: 1px solid var(--line); text-transform: none; letter-spacing: .04em; }
+    .origin.sim { color: #fff; background: #b8141a; font-weight: 600; }
+    .flag-why { font: 600 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--warn, #e8c56a); margin-bottom: 4px; }
+    .reason { font-size: 13px; color: var(--ink-dim); max-width: 46ch; white-space: normal; }
     .actions button { padding: 7px 10px; }
     .actions button::after { content: " »"; }
     .actions a { margin-left: 10px; font: 500 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-dim); }

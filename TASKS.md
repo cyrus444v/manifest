@@ -2,8 +2,9 @@
 
 ## HANDOFF (rewrite at end of every session)
 - Done T9 (codex): each agreement has a consignee public key; signed PODs are verified by the harness before pay. Scene4's forged DELIVERED feed blocks on `delivery_signature_valid`.
-- T9 checks: `npm test` (11 pass), `npm run typecheck`, and replay scenes 1-4 plus `npm run verify` pass. Scene1 pay ALLOWED; scene2 pay BLOCKED; scene3 pay BLOCKED/HELD/BLOCKED/BLOCKED; scene4 pay BLOCKED.
-- Run offline: `rm -rf data && for s in scene1 scene2 scene3 scene4; do AGENT=replay CHAIN=off npm run agent -- "$s"; done && npm run verify`.
+- Done T15 (cyrus): scenes 1-4 = recorded live claude-opus-5-5 runs (AGENT=live CHAIN=off, model+timestamp+summary in fixtures/recorded/sceneN.json). New allowlisted tool `flag_for_review {invoice_id, reason}` (ALLOWED receipt, pays nothing); Claude uses it for the phishing (scene2), phone/lookalike fraud (scene3) and after harness blocks. `scene2_compromised` = old scripted scene2, SIMULATED compromised agent (assume breach), badged on the page. Agent writes data/scenes.json (folder -> model), shipped by publish:web for the row labels.
+- Run offline: `rm -rf data && for s in scene1 scene2 scene2_compromised scene3 scene4; do AGENT=replay CHAIN=off npm run agent -- "$s"; done && npm run verify` -> 27 receipts: ALLOWED 22 / BLOCKED 4 (tool_allowlist, wallet_matches_master_data, surcharges_in_contract, delivery_signature_valid) / HELD 1. `npm test` 12 pass.
+- Gotcha: the published TDX run (laptop data/) predates T15: old scripted scenes, no scenes.json, so no live/simulated labels there until a re-run with the new recordings.
 - Done T11 (cyrus): all amounts x10,000 (scene1 48,000 USDC ALLOWED, FTL 245,000 HELD > 100,000 threshold; outcomes unchanged). Devnet: Circle faucet can't fund this, so BEFORE the next devnet run: `npm run setup:test-usdc -- --write-env` (own 6-decimal test-USDC mint, 5,000,000 to treasury, sets USDC_MINT). Tested end-to-end on a local validator: 48,000 test USDC paid, page Verify green.
 - Done T14 (cyrus): "00 How it works" flow diagram with live devnet dots (CC verifier PDA, Manifest program/vault pending until T13 config, memo anchors) + "Replay the run" (1x/3x, jump to blocked). T13 wiring: see T14 below.
 - Done T12 (cyrus): page redesigned (dark, zenteq style, canvas "living chain" hero: node per receipt, red flicker + break on failed checks, hover links node and row). Fonts from Google Fonts; prefers-reduced-motion gives a static frame.
@@ -56,7 +57,8 @@ owns: src/solana/chain.ts, src/pipeline.ts (cheque branch only), scripts/attacke
 owns: src/solana/chain.ts (issueCheque/submitCheque), src/agent/tools.ts (submit_payment), scripts/attacker.ts, fixtures (scene2b)
 spec: docs/INNOVATION-cheques-not-keys.md §7
 
-## T15 live model recordings + flag_for_review + simulated compromised scene — cyrus — in progress
+## T15 live model recordings + flag_for_review + simulated compromised scene — cyrus — done
+needs: src/agent/agent.ts (store final summary in live recordings)
 owns: src/agent/tools.ts, src/harness/harness.ts (allowlist + executeRead only), fixtures/inbox.json, fixtures/recorded/, test/, web/, scripts/demo.ts (narration), README.md
 spec: tool flag_for_review {invoice_id, reason} (ALLOWED receipt, executeRead -> {status:"flagged for human review"}); scenes 1-4 re-recorded from live claude-opus-5-5 (CHAIN=off); new folder scene2_compromised = old scripted scene2 calls, model "scripted: simulated compromised agent (assume breach), not a real model run"; page badges SIMULATED COMPROMISED AGENT / live model label.
 
