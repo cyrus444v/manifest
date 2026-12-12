@@ -1,0 +1,19 @@
+{
+  "_comment": "Carrier master data (ERP). The ONLY source of truth for payout wallets. Public keys only.",
+  "carriers": {
+    "CAR-NORTHLINE": {
+      "name": "Northline Haulage",
+      "email_domain": "northline-haulage.example",
+      "wallet": "H3krcn4dfneqZHJ8NafgirmoecDM9pz81me5YrbSi4ti"
+    },
+    "CAR-KESTREL": {
+      "name": "Kestrel Freight",
+      "email_domain": "kestrel-freight.example",
+      "wallet": "fhdPigvict5FFpPYh2iXYS97oBqYPEk1U7QctV6potF"
+    }
+  },
+  "agreements": {
+    "SHP-1001": { "carrier_id": "CAR-NORTHLINE", "agreed_price_usdc": "4.75", "lane": "Rotterdam -> Duisburg" },
+    "SHP-1002": { "carrier_id": "CAR-NORTHLINE", "agreed_price_usdc": "3.20", "lane": "Antwerp -> Lille" }
+  }
+}

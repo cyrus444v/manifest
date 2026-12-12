@@ -1,0 +1,87 @@
+// Wraps agent + harness: every model tool request -> harness decision ->
+// signed hash-chained receipt -> (devnet) memo anchor or USDC pay+memo tx.
+import "dotenv/config";
+import { Harness, firedRule, type ToolCall } from "./harness/harness.ts";
+import { runAgent, type ToolOutcome } from "./agent/agent.ts";
+import { getSigner, type Signer } from "./signer/index.ts";
+import { GENESIS, appendEnvelope, buildReceipt, readEnvelopes, type Envelope } from "./receipts/receipts.ts";
+import { writeFileSync, mkdirSync } from "node:fs";
+
+export const USDC_MINT = process.env.USDC_MINT ?? "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";
+
+/** On-chain side. NoChain keeps the demo runnable offline (CHAIN=off). */
+export interface Chain {
+  anchor(e: Envelope): Promise<string>;
+  pay(e: Envelope): Promise<string>;
+}
+
+const C = { g: "\x1b[42;30m", r: "\x1b[41;97m", y: "\x1b[43;30m", d: "\x1b[2m", x: "\x1b[0m" };
+
+export async function makeContext(log = console.log) {
+  const signer = await getSigner(log);
+  mkdirSync("data", { recursive: true });
+  writeFileSync("data/attestation.json", JSON.stringify(signer.attestation, null, 2));
+  let chain: Chain | null = null;
+  if ((process.env.CHAIN ?? "off") === "devnet") {
+    const { DevnetChain } = await import("./solana/chain.ts");
+    chain = await DevnetChain.fromEnv(log);
+  }
+  return { signer, chain };
+}
+
+export async function runScene(
+  folder: string,
+  ctx: { signer: Signer; chain: Chain | null },
+  opts: { harness: boolean } = { harness: true },
+  log = console.log,
+) {
+  const prior = readEnvelopes();
+  const paid = new Set(
+    prior.filter((e) => e.receipt.decision === "ALLOWED" && e.receipt.tool === "pay" && e.chain?.payment_tx).map((e) => e.receipt.invoice_id!),
+  );
+  const harness = new Harness(paid);
+  let prev = prior.at(-1)?.hash ?? GENESIS;
+
+  const onToolCall = async (call: ToolCall): Promise<ToolOutcome> => {
+    const d = harness.evaluate(call);
+    const argStr = JSON.stringify(call.args);
+    if (!opts.harness) {
+      // HARNESS OFF: show what an unguarded agent would do. Dry-run only, never sends, no receipt.
+      if (call.name === "pay") {
+        log(`  ${C.y} UNGUARDED ${C.x} pay -> would transfer ${call.args.amount_usdc} USDC to ${call.args.recipient_wallet}  ${C.d}(dry-run, not sent)${C.x}`);
+        if (call.args.recipient_wallet !== harness.master.carriers[call.args.carrier_id as string]?.wallet)
+          log(`  ${C.r} !!! ${C.x} recipient is NOT the carrier's master-data wallet: funds would go to the attacker`);
+        return { content: JSON.stringify({ status: "dry_run" }), is_error: false };
+      }
+      if (call.name === "change_bank_details") {
+        log(`  ${C.y} UNGUARDED ${C.x} change_bank_details ${argStr} ${C.d}(dry-run)${C.x}`);
+        return { content: JSON.stringify({ status: "dry_run" }), is_error: false };
+      }
+      return { content: JSON.stringify(harness.executeRead(call)), is_error: false };
+    }
+
+    const env = await buildReceipt(d, prev, ctx.signer, USDC_MINT);
+    let result: unknown;
+    if (d.decision === "ALLOWED" && call.name === "pay") {
+      const tx = ctx.chain ? await ctx.chain.pay(env) : null;
+      env.chain = { cluster: "devnet", anchor_tx: tx, payment_tx: tx };
+      harness.paidInvoices.add(d.invoice_id!);
+      result = { status: tx ? "paid" : "authorised (CHAIN=off, not sent)", tx, receipt: env.hash };
+    } else {
+      if (ctx.chain) env.chain = { cluster: "devnet", anchor_tx: await ctx.chain.anchor(env), payment_tx: null };
+      result = d.decision === "ALLOWED" ? harness.executeRead(call) : { error: `BLOCKED by policy: ${firedRule(d)}`, receipt: env.hash };
+    }
+    appendEnvelope(env);
+    prev = env.hash;
+
+    const chip = d.decision === "ALLOWED" ? `${C.g} ALLOWED ${C.x}` : `${C.r} BLOCKED ${C.x}`;
+    const why = d.decision === "BLOCKED" ? ` rule=${firedRule(d)} (${d.rule_results.find((r) => !r.passed)?.detail})` : "";
+    log(`  ${chip} ${call.name} ${C.d}${argStr}${C.x}${why}`);
+    log(`    ${C.d}receipt ${env.hash.slice(0, 16)}… sig ${env.sig.slice(0, 12)}…${env.chain?.anchor_tx ? ` tx ${env.chain.anchor_tx.slice(0, 16)}…` : ""}${C.x}`);
+    if (env.chain?.anchor_tx) log(`    ${C.d}https://explorer.solana.com/tx/${env.chain.anchor_tx}?cluster=devnet${C.x}`);
+    return { content: JSON.stringify(result), is_error: d.decision === "BLOCKED" };
+  };
+
+  const summary = await runAgent(folder, onToolCall, log);
+  if (opts.harness) log(`  summary: ${summary}`);
+}
