@@ -12,6 +12,7 @@
     "verify": "tsx scripts/verify-local.ts",
     "test": "tsx --test test/*.test.ts",
     "web": "vite web",
+    "publish:web": "node scripts/publish-web.mjs",
     "typecheck": "tsc --noEmit",
     "attest:test": "node --env-file-if-exists=.env src/attest-cli.ts",
     "attest:mock": "node --env-file-if-exists=.env src/attest-cli.ts --mock"

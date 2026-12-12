@@ -1,0 +1,66 @@
+// npm run publish:web — rebuild the static verification page from the current
+// data/ and deploy it. Only data/receipts.jsonl + data/attestation.json are
+// bundled; the build is rejected if anything else ends up in web/dist.
+import { execFileSync } from "node:child_process";
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+const DIST = path.join(ROOT, "web/dist");
+const DATA_FILES = ["receipts.jsonl", "attestation.json"];
+const die = (m) => { console.error(`publish:web: ${m}`); process.exit(1); };
+
+// 1. stage exactly the two data files (validated)
+const stage = mkdtempSync(path.join(tmpdir(), "manifest-web-"));
+for (const f of DATA_FILES) {
+  const src = path.join(ROOT, "data", f);
+  if (!existsSync(src)) die(`missing data/${f}: run the agent scenes first`);
+  const text = readFileSync(src, "utf8");
+  try {
+    if (f.endsWith(".jsonl")) text.split("\n").filter(Boolean).forEach((l) => JSON.parse(l));
+    else JSON.parse(text);
+  } catch { die(`data/${f} is not valid JSON (tampered demo copy?); regenerate before publishing`); }
+  cpSync(src, path.join(stage, f));
+}
+
+// 2. build
+execFileSync("npx", ["vite", "build", "web"], { cwd: ROOT, stdio: "inherit", env: { ...process.env, WEB_PUBLIC_DIR: stage } });
+rmSync(stage, { recursive: true, force: true });
+
+// 3. allowlist the output
+const files = [];
+const walk = (d) => readdirSync(d).forEach((n) => { const p = path.join(d, n); statSync(p).isDirectory() ? walk(p) : files.push(path.relative(DIST, p)); });
+walk(DIST);
+const allowed = (f) => f === "index.html" || DATA_FILES.includes(f) || /^assets\/[\w.-]+\.(js|css)$/.test(f);
+const bad = files.filter((f) => !allowed(f));
+if (bad.length) die(`unexpected files in web/dist: ${bad.join(", ")}`);
+
+// 4. no secret material: no .env value and no key file content may appear in the bundle (values are never printed)
+const secrets = [];
+const envFile = path.join(ROOT, ".env");
+if (existsSync(envFile))
+  for (const l of readFileSync(envFile, "utf8").split("\n")) {
+    const m = /^\s*([A-Z0-9_]+)\s*=\s*["']?(.*?)["']?\s*$/.exec(l);
+    if (m && m[2].length >= 16) secrets.push([`.env:${m[1]}`, m[2]]);
+  }
+const keysDir = path.join(ROOT, ".keys");
+if (existsSync(keysDir))
+  for (const n of readdirSync(keysDir)) {
+    const raw = readFileSync(path.join(keysDir, n), "utf8").replace(/\s/g, "");
+    if (raw.length >= 32) secrets.push([`.keys/${n}`, raw.slice(1, 40)]); // inner slice of the key array/string
+  }
+for (const f of files) {
+  const body = readFileSync(path.join(DIST, f), "utf8");
+  for (const [name, val] of secrets) if (body.includes(val)) die(`secret from ${name} found in web/dist/${f}; aborting`);
+  // PEM keys or 64-byte number arrays (Solana/nacl keypair files) anywhere; base58 64-byte secrets in code.
+  // (signatures in receipts.jsonl are base58 too, so that last check skips the data files)
+  if (/PRIVATE KEY|\[\s*\d{1,3}(\s*,\s*\d{1,3}){63}\s*\]/.test(body)) die(`key-like content in web/dist/${f}; aborting`);
+  if (!DATA_FILES.includes(f) && /["'`][1-9A-HJ-NP-Za-km-z]{86,88}["'`]/.test(body)) die(`base58 secret-length string in web/dist/${f}; aborting`);
+}
+console.log(`publish:web: web/dist OK (${files.length} files, checked against ${secrets.length} secret values):`);
+for (const f of files.sort()) console.log(`  ${f}  ${statSync(path.join(DIST, f)).size} B`);
+
+// 5. deploy
+if (process.argv.includes("--build-only")) process.exit(0);
+die("no deploy target configured yet (demo3.ai-vance.de is taken by another app); see TASKS.md T8");
