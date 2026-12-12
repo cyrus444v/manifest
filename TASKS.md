@@ -115,3 +115,9 @@ needs: TASKS.md claim and handoff updates
 - Verify consignee Ed25519 signatures over canonical POD fields before payment; reject forged, missing, or mismatched signatures.
 - Add signed POD fixtures, signer script, scene4 replay, and focused tests. Receipt contract remains frozen.
 - Done: `npx tsx scripts/sign-pods.ts` regenerates public keys and signatures with private keys discarded; scene4 deliberately retains the stale signature.
+
+## T12 on-chain enforcement — owner: codex — status: in-progress
+owns: programs/, src/solana/program.ts, scripts/deploy-program.ts, CHAIN=program branch in src/pipeline.ts, test/program*, TASKS.md
+- Anchor program: signature introspection, receipt chain, allowlisted recipient, contract amount cap, duplicate invoice guard, vault USDC transfer, optional attestation PDA, authority key rotation.
+- Deploy and seed devnet; run scene1 and scene2 through CHAIN=program by 15:30 UTC. Preserve CHAIN=off and CHAIN=devnet.
+- If the deadline is reached first, push the compiling work and document the blocker.
