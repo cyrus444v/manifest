@@ -46,4 +46,8 @@ owns: src/harness/, src/agent/tools.ts, fixtures/, test/, src/pipeline.ts (HELD 
 - scene3: KF-3310 BLOCKED (waiting_time not in contract), KF-3318 HELD (24.50 > 10.00), INV-NL-2063 via phone call BLOCKED (wallet), lookalike-domain prompt injection: change_bank_details + pay BLOCKED
 - recordings scene1/2/3 declare surcharges; tests 6/6 green
 
+## T7 INNOVATION FEATURE: "Cheques, not keys" — unclaimed — proposed (needs team OK)
+owns: src/solana/chain.ts (issueCheque/submitCheque), src/agent/tools.ts (submit_payment), scripts/attacker.ts, fixtures (scene2b)
+spec: docs/INNOVATION-cheques-not-keys.md §7
+
 ## T5 M5 npm run demo + README + backup video — claude — todo

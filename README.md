@@ -36,6 +36,10 @@ AI agents are moving into accounts payable. An agent that reads carrier emails a
 4. The **TDX quote** binds the wallet's public key into `REPORT_DATA`; the **Solana Confidential Compute verifier** checks it on-chain.
 5. The **verification page** shows every decision and whether the key is hardware-attested.
 
+## Innovation feature: "Cheques, not keys" (proposed)
+
+The agent never gets a key. After the rules pass, the harness signs a payee- and amount-bound, expiring Solana transaction with the receipt embedded, and hands it to the agent to submit. A leaked cheque can only pay the right carrier the right amount, once. Details: [docs/INNOVATION-cheques-not-keys.md](docs/INNOVATION-cheques-not-keys.md).
+
 ## Repo layout
 
 | Path | Owner | Status |
