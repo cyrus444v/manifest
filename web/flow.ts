@@ -129,30 +129,32 @@ export function initFlow(root: HTMLElement, ctx: FlowCtx) {
       ${node("gmail", 1)}${down()}
       ${node("reader", 2)}${down()}
       ${node("agent", 3)}${down()}
-      <div class="vjoin">
-        ${node("master", 4)}
-        <div class="vjoin-arrow" aria-hidden="true"></div>
+      ${node("master", 4)}
+      <div class="varrow vm-in" aria-hidden="true"><span>into the VM</span></div>
+      <div class="vm" id="flow-vm">
+        <p class="vm-k" id="flow-vm-k">Inside the Intel TDX VM</p>
+        <p class="vm-note" id="flow-vm-note">The harness decides here. The signing key is generated in this VM, kept in memory, and bound into the hardware quote. An allowed payment still settles on Solana devnet. On-chain registration of the key is pending.</p>
         <button type="button" class="fnode" data-step="harness" data-goto="ledger" style="--i:5">
           <span class="fnode-k">${esc(STEP_BY_ID.harness.kicker)}</span>
           <span class="fnode-t">${esc(STEP_BY_ID.harness.title)}</span>
           <span class="rules">${RULES.map((r) => `<span class="rule" data-rule="${r}">${esc(r)}</span>`).join("")}<span class="rule live-rule" data-rule="email_auth">email_auth</span><span class="rule live-rule" data-rule="invoice_from_carrier_domain">invoice_from_carrier_domain</span></span>
           <span class="fnode-b">${esc(STEP_BY_ID.harness.body)}</span>
         </button>
-      </div>
-      <div class="vsplit">
-        <div class="vbranch ok">
-          ${down()}
-          ${node("allowed", 6)}${down()}
-          ${node("usdc", 8)}
+        <div class="vsplit">
+          <div class="vbranch ok">
+            ${down()}
+            ${node("allowed", 6)}${down()}
+            ${node("usdc", 8)}
+          </div>
+          <div class="vbranch bad">
+            ${down("stop")}
+            ${node("blocked", 7)}
+            <p class="vstop">Nothing is paid</p>
+          </div>
         </div>
-        <div class="vbranch bad">
-          ${down("stop")}
-          ${node("blocked", 7)}
-          <p class="vstop">Nothing is paid</p>
-        </div>
+        ${down()}
+        ${node("receipt", 9)}
       </div>
-      ${down()}
-      ${node("receipt", 9)}
       ${down()}
       <p class="vlabel">This published run, in chain order. Each hash is the one stored with that receipt.</p>
       <div id="flow-receipts"></div>
@@ -163,7 +165,7 @@ export function initFlow(root: HTMLElement, ctx: FlowCtx) {
       ${node("recheck", 13)}
       <span id="flow-walker" hidden></span>
     </div>
-    <p class="flow-legend">Read top to bottom. Green arrows follow an allowed decision. The red branch stops with no payment. Click a receipt to open it in the ledger. Dots in the devnet cards are live reads: green only when this browser sees it on-chain, grey means pending.</p>
+    <p class="flow-legend">Read top to bottom. The frame is the Intel TDX VM: the harness decides there, and the signing key stays in that VM. Green arrows follow an allowed decision. The red branch stops with no payment. Click a receipt to open it in the ledger. Dots in the devnet cards are live reads: green only when this browser sees it on-chain, grey means pending.</p>
     <p class="flow-explain" id="flow-explain" aria-live="polite">Hover any stage, or press Walk me through it. Right arrow moves to the next step.</p>
     <p class="flow-note">This published run replayed scripted agent calls. On-chain key registration (AttestedSignerAccount) is pending.</p>
     <p class="flow-note" id="flow-mode" hidden></p>
@@ -246,6 +248,21 @@ export function initFlow(root: HTMLElement, ctx: FlowCtx) {
   function draw() {
     const a = ctx.attestation(), rows = ctx.rows();
     paintReceipts();
+    const vm = $("#flow-vm"), vmK = $("#flow-vm-k"), vmNote = $("#flow-vm-note");
+    if (vm && vmK && vmNote) {
+      vm.classList.toggle("is-tdx", !!a && !a.mock);
+      vm.classList.toggle("is-mock", !!a && a.mock);
+      if (!a) {
+        vmK.textContent = "Signer boundary";
+        vmNote.textContent = "No attestation file loaded.";
+      } else if (a.mock) {
+        vmK.textContent = "Mock signer · normal host";
+        vmNote.textContent = "This file is not a hardware VM. The key was not generated in Intel TDX.";
+      } else {
+        vmK.textContent = "Inside the Intel TDX VM";
+        vmNote.textContent = "The harness decides here. The signing key is generated in this VM, kept in memory, and bound into the hardware quote. An allowed payment still settles on Solana devnet. On-chain registration of the key is pending.";
+      }
+    }
     const receiptBody = $("#flow-receipt-body");
     if (receiptBody) {
       receiptBody.textContent = !a

@@ -222,6 +222,15 @@
     .vbranch.bad .varrow::before { border-left-color: var(--red); }
     .vbranch.bad .varrow::after { border-color: var(--red); }
     .vstop { margin: 4px 0 8px; color: var(--red); font: 600 12px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+    .varrow.vm-in { height: 36px; }
+    .varrow.vm-in::before { border-left-color: #9db4ff; }
+    .varrow.vm-in::after { border-right-color: #9db4ff; border-bottom-color: #9db4ff; }
+    .varrow.vm-in span { position: absolute; left: calc(50% + 14px); top: 4px; font: 600 10px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #9db4ff; }
+    .vm { margin: 2px 0 4px; padding: 14px 14px 16px; border: 1px dashed rgba(157,180,255,.75); border-radius: 12px; background: rgba(157,180,255,.05); min-width: 0; }
+    .vm.is-mock { border-color: var(--red); background: rgba(255,77,77,.05); }
+    .vm-k { margin: 0 0 6px; font: 600 12px/1.3 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: #9db4ff; }
+    .vm.is-mock .vm-k { color: var(--red); }
+    .vm-note { margin: 0 0 14px; color: var(--ink-muted); font-size: 13.5px; line-height: 1.45; overflow-wrap: anywhere; }
     .vjoin { display: grid; grid-template-columns: minmax(0, 0.85fr) 36px minmax(0, 1.3fr); gap: 8px; align-items: center; min-width: 0; }
     .vjoin-arrow { position: relative; height: 100%; min-height: 28px; }
     .vjoin-arrow::before { content: ""; position: absolute; left: 0; right: 10px; top: 50%; border-top: 2px solid var(--amber); }
