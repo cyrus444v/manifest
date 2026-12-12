@@ -11,8 +11,9 @@ const DIST = path.join(ROOT, "web/dist");
 const DATA_FILES = ["receipts.jsonl", "attestation.json"];
 // optional public config (T13 program addresses) + generated flow info (T14); never key material
 const OPTIONAL_FILES = ["program.json", "scenes.json"];
-// T17: Intel DCAP verification result + its collateral (public Intel certs/CRLs/TCB info), shipped as-is if present
-const DCAP_FILES = ["dcap.json", "dcap-collateral.json"];
+// T17: Intel DCAP verification result + its collateral (public Intel certs/CRLs/TCB info), shipped as-is if present.
+// T23: + the devnet DCAP anchor record and the carrier bond ledger (public tx ids and addresses, no keys).
+const DCAP_FILES = ["dcap.json", "dcap-collateral.json", "dcap-anchor.json", "bonds.json"];
 const GENERATED_FILES = ["flow.json"];
 const die = (m) => { console.error(`publish:web: ${m}`); process.exit(1); };
 
