@@ -88,6 +88,14 @@
     .banner::before { content: "ALERT // "; opacity: .8; }
     .banner.ok { background: var(--green-bg); color: var(--green); border: 1px solid rgba(61,220,132,.3); box-shadow: none; font-weight: 500; }
     .banner.ok::before { content: "STATUS // "; opacity: .7; }
+    .tamper-bar { margin: 0 0 18px; border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; background: var(--card); }
+    .tamper-bar summary { cursor: pointer; font: 600 12px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink); }
+    .tamper-bar p { margin: 10px 0; font-size: 14px; }
+    .tamper-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tamper-actions button.on { border-color: var(--red); color: var(--red); }
+    .tamper-actions .ghost { opacity: .85; }
+    .tamper-note { margin: 12px 0; padding: 10px 14px; border: 1px dashed var(--amber, #e8c56a); border-radius: 6px; color: var(--amber, #e8c56a); font: 500 13px/1.5 var(--mono); }
+    .tamper-note span { display: block; color: var(--ink-muted); }
 
     /* table */
     .table-wrap { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
@@ -248,6 +256,17 @@
     <section class="block reveal" id="ledger">
       <p class="eyebrow">02 Ledger</p>
       <h2>Every tool call the agent asked for, and what the harness decided.</h2>
+      <details class="tamper-bar" id="tamper">
+        <summary>Try to tamper »</summary>
+        <p class="dim">Edit one receipt in this tab's memory and watch every check re-run. Nothing leaves your browser.</p>
+        <div class="tamper-actions">
+          <button data-tamper="amount">Raise the paid amount</button>
+          <button data-tamper="flip">Turn a BLOCKED into ALLOWED</button>
+          <button data-tamper="delete">Delete a receipt</button>
+          <button id="tamper-reset" class="ghost" disabled>Reset</button>
+        </div>
+        <div id="tamper-note"></div>
+      </details>
       <div class="table-wrap">
         <table>
           <thead><tr><th>#</th><th>time</th><th>decision</th><th>tool</th><th>details · rule that fired</th><th>checks</th><th></th></tr></thead>

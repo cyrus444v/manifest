@@ -79,20 +79,78 @@ async function load() {
   const text = recRes.ok ? await recRes.text() : "";
   // Vite answers unknown paths with index.html; treat that as "no data".
   const lines = text.trimStart().startsWith("<") ? [] : text.split("\n").filter((l) => l.trim());
-  rows = lines.map((l, i) => {
+  original = lines.map((text, i) => ({ line: i + 1, text }));
+  tamper = null;
+  attestCheck = null;
+  quoteChecks = null;
+  applyLines(original);
+}
+
+// Parse lines into rows and run checks 1-3. Used for the fetched file AND for the
+// in-memory tamper demo, so both go through exactly the same verification code.
+function applyLines(lines: { line: number; text: string }[]) {
+  rows = lines.map(({ line, text: l }) => {
     try {
       const env = JSON.parse(l) as Envelope;
       let recomputed: string | null = null;
       try { recomputed = bytesToHex(sha256(utf8ToBytes(canonicalize(env.receipt)))); } catch { /* stays null */ }
-      return { line: i + 1, env, recomputed, checks: [] };
+      return { line, env, recomputed, checks: [] };
     } catch (e) {
-      return { line: i + 1, env: null, parseError: (e as Error).message, recomputed: null, checks: [] };
+      return { line, env: null, parseError: (e as Error).message, recomputed: null, checks: [] };
     }
   });
   rows.forEach((r, i) => (r.checks = offlineChecks(r, rows[i - 1])));
-  attestCheck = null;
-  quoteChecks = null;
+  openRows.clear();
   render();
+}
+
+// ---- "Try to tamper »": edits a COPY of the fetched lines in this browser tab only ----
+type TamperKind = "amount" | "flip" | "delete";
+let original: { line: number; text: string }[] = []; // receipts.jsonl exactly as fetched; never modified
+let tamper: { kind: TamperKind; line: number; what: string } | null = null;
+
+function tamperWith(kind: TamperKind) {
+  const lines = original.map((l) => ({ ...l }));
+  const parsed = lines.map((l) => { try { return JSON.parse(l.text) as Envelope; } catch { return null; } });
+  const find = (d: Decision) => parsed.findIndex((e) => e?.receipt.tool === "pay" && e.receipt.decision === d);
+  let i = -1, what = "";
+  if (kind === "amount") {
+    i = find("ALLOWED");
+    if (i >= 0) {
+      const r = parsed[i]!.receipt, before = String(r.payment?.amount_usdc ?? r.args.amount_usdc);
+      const [w, f = ""] = before.split(".");
+      const after = `${BigInt(w) + 50_000n}.${f.padEnd(2, "0")}`;
+      r.args.amount_usdc = after;
+      if (r.payment) { r.payment.amount_usdc = after; r.payment.amount_base_units = (BigInt(r.payment.amount_base_units) + 50_000_000_000n).toString(); }
+      what = `row ${lines[i].line}: paid amount raised ${fmtAmt(before)} → ${fmtAmt(after)} (hash left as it was)`;
+    }
+  } else if (kind === "flip") {
+    i = find("BLOCKED");
+    if (i >= 0) {
+      const e = parsed[i]!;
+      e.receipt.decision = "ALLOWED";
+      e.receipt.rule_results = e.receipt.rule_results.map((x) => ({ ...x, passed: true }));
+      // a smarter attacker re-hashes the edited receipt; only the signer's key could re-sign it
+      e.hash = bytesToHex(sha256(utf8ToBytes(canonicalize(e.receipt))));
+      what = `row ${lines[i].line}: BLOCKED pay turned into ALLOWED and re-hashed (signature left as it was)`;
+    }
+  } else {
+    i = parsed.findIndex((e) => e?.receipt.decision === "BLOCKED");
+    if (i >= 0) what = `row ${lines[i].line} (a BLOCKED ${parsed[i]!.receipt.tool}) deleted from the chain`;
+  }
+  if (i < 0) { tamper = null; applyLines(original); return; }
+  const line = lines[i].line;
+  if (kind === "delete") lines.splice(i, 1);
+  else lines[i].text = JSON.stringify(parsed[i]);
+  tamper = { kind, line, what };
+  attestCheck = null;
+  applyLines(lines);
+}
+
+function resetTamper() {
+  tamper = null;
+  attestCheck = null;
+  applyLines(original);
 }
 
 // Checks 1-3: run automatically on every load, no network needed.
@@ -290,9 +348,15 @@ function render() {
     <div class="counter held"><b>${n.HELD}</b> HELD <small>for human approval, not paid</small></div>
     <div class="counter ${bad.length ? "tamper" : "intact"}"><b>${rows.length - bad.length}/${rows.length}</b> receipts intact</div>`;
 
-  $("#banner").innerHTML = bad.length
+  const note = tamper ? `<div class="tamper-note">Simulated in your browser only. The published receipts and the Solana anchors are unchanged. <span>${esc(tamper.what)}</span></div>` : "";
+  const tn = document.querySelector("#tamper-note");
+  if (tn) tn.innerHTML = note;
+  document.querySelectorAll<HTMLButtonElement>("[data-tamper]").forEach((b) => b.classList.toggle("on", b.dataset.tamper === tamper?.kind));
+  const rb = document.querySelector<HTMLButtonElement>("#tamper-reset");
+  if (rb) rb.disabled = !tamper;
+  $("#banner").innerHTML = (tamper ? note : "") + (bad.length
     ? `<div class="banner">⚠ TAMPERING DETECTED in row(s) ${bad.map((r) => r.line).join(", ")}: ${esc(bad[0].checks.find((c) => c.status === "fail")!.detail)}</div>`
-    : rows.length ? `<div class="banner ok">✓ All ${rows.length} receipts: hashes, signatures and chain links verify locally</div>` : "";
+    : rows.length ? `<div class="banner ok">✓ All ${rows.length} receipts: hashes, signatures and chain links verify locally</div>` : "");
 
   // which inbox folder each row belongs to: the last read_inbox before it
   let folder: string | null = null;
@@ -384,6 +448,9 @@ document.addEventListener("click", (ev) => {
   const v = t.closest<HTMLElement>("[data-verify]");
   if (v) void verifyRow(Number(v.dataset.verify));
   if (t.id === "reload") void load();
+  const tb = t.closest<HTMLElement>("[data-tamper]");
+  if (tb) tamperWith(tb.dataset.tamper as TamperKind);
+  if (t.id === "tamper-reset") resetTamper();
   if (t.id === "verify-all") void (async () => { for (let i = 0; i < rows.length; i++) { await verifyRow(i); await new Promise((r) => setTimeout(r, 150)); } })();
 });
 
