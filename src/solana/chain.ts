@@ -1,10 +1,10 @@
 // Devnet: memo anchoring + USDC payment (transfer + memo in ONE tx).
 // Only the harness pipeline calls this; the LLM never touches Solana or keys.
 import {
-  Connection, Keypair, PublicKey, Transaction, TransactionInstruction, sendAndConfirmTransaction,
+  Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, Transaction, TransactionInstruction, sendAndConfirmTransaction,
 } from "@solana/web3.js";
 import {
-  createAssociatedTokenAccountIdempotentInstruction, createTransferCheckedInstruction, getAssociatedTokenAddressSync,
+  createAssociatedTokenAccountIdempotentInstruction, createMintToCheckedInstruction, createTransferCheckedInstruction, getAssociatedTokenAddressSync,
 } from "@solana/spl-token";
 import { readFileSync } from "node:fs";
 import bs58 from "bs58";
@@ -43,6 +43,28 @@ export class DevnetChain implements Chain {
     private treasury: Keypair,
     private mint: PublicKey,
   ) {}
+
+  /**
+   * ONE_KEY=1: the attested harness key (born in the TEE, in memory only) IS the treasury
+   * owner and the fee payer. It starts empty; the operator funds it once (SOL for fees +
+   * test-USDC minted by the operator's mint authority). From then on every outflow needs
+   * that key, which only exists inside the attested VM and only signs harness-approved
+   * cheques with a receipt memo. Requires the operator's own test mint (setup:test-usdc).
+   */
+  static async oneKey(harness: Keypair, log = console.log) {
+    const conn = new Connection(RPC_URL, "confirmed");
+    const operator = loadKeypair(process.env.FEE_PAYER_KEYPAIR ?? ".keys/fee-payer.json"); // mint authority + SOL source
+    const mint = new PublicKey(process.env.USDC_MINT ?? "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU");
+    const fund = BigInt(Math.round(Number(process.env.ONE_KEY_FUND_USDC ?? "1000000") * 1e6));
+    const ata = getAssociatedTokenAddressSync(mint, harness.publicKey);
+    const sig = await withRetry(() => sendAndConfirmTransaction(conn, new Transaction().add(
+      SystemProgram.transfer({ fromPubkey: operator.publicKey, toPubkey: harness.publicKey, lamports: 0.05 * LAMPORTS_PER_SOL }),
+      createAssociatedTokenAccountIdempotentInstruction(operator.publicKey, ata, harness.publicKey, mint),
+      createMintToCheckedInstruction(mint, ata, operator.publicKey, fund, 6),
+    ), [operator], { commitment: "confirmed" }), "one-key funding");
+    log(`[chain] ONE KEY: attested key ${harness.publicKey.toBase58()} = treasury owner = fee payer; funded 0.05 SOL + ${Number(fund) / 1e6} test USDC (tx ${sig.slice(0, 16)}…)`);
+    return new DevnetChain(conn, harness, harness, mint);
+  }
 
   static async fromEnv(log = console.log) {
     const conn = new Connection(RPC_URL, "confirmed");

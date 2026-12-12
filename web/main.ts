@@ -27,7 +27,7 @@ type Attestation = {
   attested_signer_pda: string | null; measurement: string | null; expires_unix: number | null;
   created_at: string; fallback_reason?: string; note: string;
   quote_hex?: string; report_data?: string; slot_hash?: string; nonce?: string; slot?: string;
-  challenge?: string | null; challenge_tx?: string | null;
+  challenge?: string | null; challenge_tx?: string | null; treasury_owner?: string;
 };
 
 // Intel TDX key binding, recomputed in the browser (mirrors src/attestation.ts expectedReportData):
@@ -255,6 +255,7 @@ function render() {
          <span>signer <code>${esc(a.signer_pubkey)}</code></span>
          <dl><dt>MRTD (VM measurement)</dt><dd><code>${esc(a.measurement)}</code></dd>
          <dt>challenge</dt><dd>${a.challenge_tx ? `<a href="https://explorer.solana.com/tx/${esc(a.challenge_tx)}?cluster=devnet" target="_blank">${esc(short(a.challenge_tx))} ↗</a>` : "none (offline)"}</dd>
+         ${a.treasury_owner ? `<dt>treasury</dt><dd>owned by this same key: it signs receipts AND is the only key that can move funds (<a href="https://explorer.solana.com/address/${esc(a.treasury_owner)}?cluster=devnet" target="_blank">wallet ↗</a>)</dd>` : ""}
          <dt>registration</dt><dd>pending: devnet verifier has no Intel TDX policy yet</dd></dl>
          <div class="dim">${esc(a.note)}</div>`
       : `<span class="badge genuine">ATTESTED · ${esc(a.enclave_mode)}</span>

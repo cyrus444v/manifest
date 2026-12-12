@@ -27,12 +27,17 @@ const C = { g: "\x1b[42;30m", r: "\x1b[41;97m", y: "\x1b[43;30m", d: "\x1b[2m", 
 export async function makeContext(log = console.log) {
   const signer = await getSigner(log);
   mkdirSync("data", { recursive: true });
-  writeFileSync("data/attestation.json", JSON.stringify(signer.attestation, null, 2));
   let chain: Chain | null = null;
   if ((process.env.CHAIN ?? "off") === "devnet") {
     const { DevnetChain } = await import("./solana/chain.ts");
-    chain = await DevnetChain.fromEnv(log);
+    if (process.env.ONE_KEY === "1" && signer.solanaSecretKey) {
+      // one key: the attested receipt key also owns the treasury and pays fees (T7, see docs/INNOVATION-cheques-not-keys.md)
+      const { Keypair } = await import("@solana/web3.js");
+      chain = await DevnetChain.oneKey(Keypair.fromSecretKey(signer.solanaSecretKey()), log);
+      signer.attestation.treasury_owner = signer.attestation.signer_pubkey;
+    } else chain = await DevnetChain.fromEnv(log);
   }
+  writeFileSync("data/attestation.json", JSON.stringify(signer.attestation, null, 2));
   return { signer, chain };
 }
 

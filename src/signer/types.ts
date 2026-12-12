@@ -18,6 +18,7 @@ export type Attestation = {
   slot?: string;
   challenge?: string | null; // challenge PDA on the verifier
   challenge_tx?: string | null;
+  treasury_owner?: string; // ONE_KEY=1: this attested key also owns the treasury and pays fees
 };
 
 export interface Signer {
@@ -25,6 +26,8 @@ export interface Signer {
   publicKey(): Uint8Array;
   /** Ed25519 signature over raw bytes (we sign the 32-byte receipt sha256). */
   sign(msg: Uint8Array): Promise<Uint8Array>;
+  /** ONE_KEY=1: the same key as a Solana Keypair, in-process only (never written or logged). */
+  solanaSecretKey?(): Uint8Array;
 }
 
 export const VERIFIER_PROGRAM_ID = "EKfHCTnsbRQfURsdmzkmuoxUx7DVt8WsQ5X7t49ZZZh";

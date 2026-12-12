@@ -52,8 +52,9 @@ const transfer = (tx: Transaction) => tx.instructions.find((ix) => ix.programId.
 await attempt("1. redirect the payment to the attacker's wallet", (tx) => {
   transfer(tx).keys[2].pubkey = getAssociatedTokenAddressSync(mint, ATTACKER); // transferChecked: [source, mint, destination, owner]
 });
-await attempt("2. raise the amount to 1000 USDC", (tx) => {
-  transfer(tx).data.writeBigUInt64LE(1_000_000_000n, 1); // transferChecked data: [12, u64 amount, u8 decimals]
+await attempt("2. multiply the amount by 10", (tx) => {
+  const d = transfer(tx).data; // transferChecked data: [12, u64 amount, u8 decimals]
+  d.writeBigUInt64LE(d.readBigUInt64LE(1) * 10n, 1);
 });
 await attempt("3. cash it again as-is (replay)", () => {});
 

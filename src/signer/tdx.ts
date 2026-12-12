@@ -81,6 +81,9 @@ export class TdxSigner implements Signer {
   publicKey() {
     return this.kp.publicKey;
   }
+  solanaSecretKey() {
+    return this.kp.secretKey;
+  }
   async sign(msg: Uint8Array) {
     return nacl.sign.detached(msg, this.kp.secretKey);
   }
