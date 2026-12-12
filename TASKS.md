@@ -122,3 +122,4 @@ owns: programs/, src/solana/program.ts, scripts/deploy-program.ts, CHAIN=program
 - Deploy and seed devnet; run scene1 and scene2 through CHAIN=program by 15:15 UTC. Preserve CHAIN=off and CHAIN=devnet.
 - If the deadline is reached first, push the compiling work and document the blocker.
 - Priority 1 done: program Bb8dBf17ikGc8XNrS8kMXob56SBHUuNsEhzbrWrLMY9z paid scene1 48,000 test USDC in tx 5FYxRw3N11m8C6kH5dk73cUQprB7t39RVqKsCDftfsDcXgQaqNrUdZWKwcTm2u8kxcB8M8xMngYTSEiqq3Z4DU3t; invoice PDA exists and vault fell to 952,000.
+- Priority 2 done: devnet simulation with the configured harness signature and attacker recipient 2CaxfsH13oLRvm28AkBB8of9jzGyA83AJRXfLM7CYsFF fails `WrongRecipient` (Anchor error 6009); wrong signer, broken chain, overpay, and duplicate invoice probes also reject.

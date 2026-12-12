@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import bs58 from "bs58";
@@ -86,6 +87,7 @@ test("devnet program rejects wrong signer, broken chain, attacker recipient, ove
   const prev = Buffer.from(config.data.subarray(72, 104)).toString("hex");
   const scene1Paid = !!await conn.getAccountInfo(invoicePda("INV-NL-2041"));
   const real = new MockSigner();
+  assert.ok(Buffer.from(config.data.subarray(40, 72)).equals(Buffer.from(real.publicKey())), "test signer must be the configured harness key");
   const otherKey = nacl.sign.keyPair();
   const other: Signer = {
     publicKey: () => otherKey.publicKey,
@@ -117,7 +119,11 @@ test("devnet program rejects wrong signer, broken chain, attacker recipient, ove
     tx.sign([fee]);
     const simulated = await conn.simulateTransaction(tx, { sigVerify: true });
     assert.ok(simulated.value.err, `${label} unexpectedly succeeded`);
-    assert.match((simulated.value.logs ?? []).join("\n"), expected, label);
+    const logs = (simulated.value.logs ?? []).join("\n");
+    assert.match(logs, expected, label);
+    if (label === "attacker recipient") {
+      t.diagnostic(`valid harness signature, attacker wallet ${recipient}: ${logs.match(/Error Code: WrongRecipient[^\n]*/)?.[0] ?? JSON.stringify(simulated.value.err)}`);
+    }
   }
 
   await probe("wrong signer", other, prev, NORTHLINE, "48000000000", "INV-WRONG-SIGNER", /WrongSigner/);
