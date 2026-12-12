@@ -4,7 +4,8 @@
 - Done T9 (codex): each agreement has a consignee public key; signed PODs are verified by the harness before pay. Scene4's forged DELIVERED feed blocks on `delivery_signature_valid`.
 - T9 checks: `npm test` (11 pass), `npm run typecheck`, and replay scenes 1-4 plus `npm run verify` pass. Scene1 pay ALLOWED; scene2 pay BLOCKED; scene3 pay BLOCKED/HELD/BLOCKED/BLOCKED; scene4 pay BLOCKED.
 - Run offline: `rm -rf data && for s in scene1 scene2 scene3 scene4; do AGENT=replay CHAIN=off npm run agent -- "$s"; done && npm run verify`.
-- Done T8 (cyrus): page live at https://demo3.ai-vance.de (replaced dealt) with replay data scenes 1-3. After the final run: `npm run publish:web` (rebuild + rsync, needs SSH to host), then click Verify on a pay row. Rollback/details under T8.
+- Done T11 (cyrus): all amounts x10,000 (scene1 48,000 USDC ALLOWED, FTL 245,000 HELD > 100,000 threshold; outcomes unchanged). Devnet: Circle faucet can't fund this, so BEFORE the next devnet run: `npm run setup:test-usdc -- --write-env` (own 6-decimal test-USDC mint, 5,000,000 to treasury, sets USDC_MINT). Tested end-to-end on a local validator: 48,000 test USDC paid, page Verify green.
+- Done T8 (cyrus): page live at https://demo3.ai-vance.de, now with x10,000 replay data scenes 1-4. After the final devnet run: `npm run publish:web` (needs SSH to host), then click Verify on a pay row. Rollback/details under T8.
 - T3 web: `npm run web`; real devnet on-chain checks were clicked (8/8 green, including the 4.80 USDC transfer); tampering a receipt caused a red banner.
 - T5: demo command and README are done; backup video still needs recording.
 - T4: TDX VM `manifest-tdx` RUNNING in us-central1-a; registration blocked by missing BackendPolicy PDA. Stop the VM after demo with `gcloud compute instances stop manifest-tdx --zone=us-central1-a`.
@@ -51,7 +52,7 @@ owns: src/solana/chain.ts, src/pipeline.ts (cheque branch only), scripts/attacke
 owns: src/solana/chain.ts (issueCheque/submitCheque), src/agent/tools.ts (submit_payment), scripts/attacker.ts, fixtures (scene2b)
 spec: docs/INNOVATION-cheques-not-keys.md §7
 
-## T11 realistic amounts (x10,000) + own devnet test-USDC mint — cyrus — in-progress
+## T11 realistic amounts (x10,000) + own devnet test-USDC mint — cyrus — done
 needs: src/agent/tools.ts (one example string 4.80 -> 48000.00)
 owns: fixtures/ (amounts only), test/ (amounts only), scripts/setup-test-usdc.ts, package.json "setup:test-usdc" script, README.md + scripts/demo.ts (amount text only), web/
 - All amounts x10,000 so every rule outcome is unchanged: agreed 47,500 -> invoice 48,000 (+1%); FTL 245,000 HELD above a 100,000 threshold.
