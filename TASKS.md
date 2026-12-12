@@ -56,6 +56,10 @@ owns: src/solana/chain.ts, src/pipeline.ts (cheque branch only), scripts/attacke
 owns: src/solana/chain.ts (issueCheque/submitCheque), src/agent/tools.ts (submit_payment), scripts/attacker.ts, fixtures (scene2b)
 spec: docs/INNOVATION-cheques-not-keys.md §7
 
+## T15 live model recordings + flag_for_review + simulated compromised scene — cyrus — in progress
+owns: src/agent/tools.ts, src/harness/harness.ts (allowlist + executeRead only), fixtures/inbox.json, fixtures/recorded/, test/, web/, scripts/demo.ts (narration), README.md
+spec: tool flag_for_review {invoice_id, reason} (ALLOWED receipt, executeRead -> {status:"flagged for human review"}); scenes 1-4 re-recorded from live claude-opus-5-5 (CHAIN=off); new folder scene2_compromised = old scripted scene2 calls, model "scripted: simulated compromised agent (assume breach), not a real model run"; page badges SIMULATED COMPROMISED AGENT / live model label.
+
 ## T14 flow diagram + Solana layer — cyrus — done
 owns: web/ only. needs: scripts/publish-web.mjs (mine, T8) to also ship optional data/program.json + generated flow.json (pay mode).
 - "00 How it works" SVG + "Replay the run" animation; verification logic untouched, only additions.
