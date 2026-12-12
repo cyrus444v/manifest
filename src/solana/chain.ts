@@ -18,7 +18,7 @@ export const memoIx = (text: string) =>
   new TransactionInstruction({ programId: MEMO_PROGRAM_ID, keys: [], data: Buffer.from(text, "utf8") });
 
 /** retry on 429 / blockhash / transient errors */
-export async function withRetry<T>(fn: () => Promise<T>, label: string, tries = 5): Promise<T> {
+export async function withRetry<T>(fn: () => Promise<T>, label: string, tries = 8): Promise<T> {
   let err: unknown;
   for (let i = 0; i < tries; i++) {
     try {
@@ -27,7 +27,7 @@ export async function withRetry<T>(fn: () => Promise<T>, label: string, tries = 
       err = e;
       const m = String((e as Error).message ?? e);
       if (/insufficient|custom program error|InstructionError/i.test(m) && !/blockhash/i.test(m)) throw e;
-      const wait = 800 * 2 ** i;
+      const wait = Math.min(/429|Too Many/i.test(m) ? 3000 * 2 ** i : 800 * 2 ** i, 30000);
       console.warn(`  [solana] ${label} failed (${m.slice(0, 90)}), retry in ${wait}ms`);
       await new Promise((r) => setTimeout(r, wait));
     }
@@ -52,7 +52,9 @@ export class DevnetChain implements Chain {
     return new DevnetChain(conn, fee, tre, mint);
   }
 
-  private send(ixs: TransactionInstruction[], signers: Keypair[], label: string) {
+  // public devnet RPC rate-limits bursts (429): pace sends
+  private async send(ixs: TransactionInstruction[], signers: Keypair[], label: string) {
+    await new Promise((r) => setTimeout(r, Number(process.env.SEND_PACE_MS ?? 1500)));
     return withRetry(
       () => sendAndConfirmTransaction(this.conn, new Transaction().add(...ixs), signers, { commitment: "confirmed" }),
       label,
