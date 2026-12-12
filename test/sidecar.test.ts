@@ -46,6 +46,8 @@ test("split replay matches single-process decisions", async () => {
     AGENT: "replay",
     INBOX_SOURCE: "",
     PAY_MODE: "",
+    RISK_TIERS: "",
+    REQUIRE_DKIM: "",
     MOCK_SIGNER_KEY: keyFile,
     HARNESS_MODE: "",
   };
