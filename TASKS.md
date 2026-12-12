@@ -46,7 +46,7 @@ owns: src/harness/, src/agent/tools.ts, fixtures/, test/, src/pipeline.ts (HELD 
 - scene3: KF-3310 BLOCKED (waiting_time not in contract), KF-3318 HELD (24.50 > 10.00), INV-NL-2063 via phone call BLOCKED (wallet), lookalike-domain prompt injection: change_bank_details + pay BLOCKED
 - recordings scene1/2/3 declare surcharges; tests 6/6 green
 
-## T7 INNOVATION FEATURE: "Cheques, not keys" — unclaimed — proposed (needs team OK)
+## T7 INNOVATION FEATURE: "Cheques, not keys" — claude — next after T10 (team OK)
 owns: src/solana/chain.ts (issueCheque/submitCheque), src/agent/tools.ts (submit_payment), scripts/attacker.ts, fixtures (scene2b)
 spec: docs/INNOVATION-cheques-not-keys.md §7
 
@@ -55,6 +55,10 @@ owns: web/, scripts/publish-web.*, package.json "publish:web" script, TASKS.md
 - static snapshot of web/ + data/receipts.jsonl + data/attestation.json; devnet checks run live in the visitor's browser
 - `npm run publish:web` = rebuild from current data/ + deploy. Target: demo3.ai-vance.de is already used by another app ("dealt") -> hosting decision pending with cyrus
 - done: `npm run publish:web -- --build-only` -> web/dist (index.html, 1 js, receipts.jsonl, attestation.json); allowlist + .env/.keys scan. Deploy step = TODO once target is chosen.
+
+## T10 TDX signer — claude — in-progress
+owns: src/signer/, src/run.ts, scripts/verify-quote.ts
+plan: TdxSigner (in-memory Ed25519, issueTdxChallenge, REPORT_DATA bound in quote, MRTD), SIGNER=tdx w/ mock fallback, multi-scene run.ts, verify-quote.ts. VM generates its own fee-payer/treasury keys (no secrets copied).
 
 ## T5 M5 npm run demo + README + backup video — claude — demo+README done; backup video TODO (Vladimir: screen-record)
 - `npm run demo` (offline) / `CHAIN=devnet npm run demo -- --fresh` (devnet; each run pays 4.80 USDC, treasury ~15 USDC left) / `--no-pause` for recording
