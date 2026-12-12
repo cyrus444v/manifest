@@ -2,17 +2,16 @@
 
 ## HANDOFF (rewrite at end of every session)
 - T6 (cyrus): logistics rules added. Contract change: decision can be HELD; pay has `surcharges`. New scene3 (uncontracted surcharge, >threshold hold, phone-call fraud, prompt-injection lookalike domain). T3 page must render HELD as a yellow chip.
-- last: claude-opus-5-5 — merged Cyrus's skeleton (src/attestation.ts, attest-cli, vm-setup, docs/HANDOFF-vladimir.md) with M1/M2. Tests green.
-- built: harness (src/harness), Claude loop live/replay (src/agent), MockSigner + signed hash-chained receipts (src/signer, src/receipts),
-  devnet memo anchor + USDC pay+memo tx (src/solana), scripts/setup-devnet.ts. Cyrus: please build on these instead of src/harness.ts / src/solana.ts.
-- blocked on funding: fee payer 4rQEThtTg8GTMDUzv5wXMbwgoRZwFzteBxND9ygfTNGD (faucet.solana.com), treasury EYgwacztaSFws2C9s3DcczHWzwYsaebdtAyi14WK6crq (faucet.circle.com, Solana Devnet)
-- in progress (Vladimir): Intel TDX VM per docs/HANDOFF-vladimir.md
-- proposed (needs team OK): "Cheques, not keys": harness signs a payee+amount-bound, expiring tx inside the TEE; agent only submits it. One attested key = treasury owner = receipt signer. Completeness checker on web page.
+- claude: M2 verified on devnet: scene1 paid 4.80 USDC to Northline (tx 35iVG7eAmsd1i5Ro…, transfer+memo in one tx),
+  scene2 BLOCKED x2 anchored; attacker wallet never received anything. `npm run verify` all green.
+- wallets funded: fee payer 5 SOL, treasury 20 USDC (minus 4.80). Keys in .keys/ on Vladimir's laptop only.
+- run devnet: `CHAIN=devnet npm run agent -- scene1` (then scene2/scene3); offline: default CHAIN=off
+- in progress (Vladimir): Intel TDX VM (docs/HANDOFF-vladimir.md, TEST-vm steps)
+- INNOVATION FEATURE (proposed, needs team OK): "Cheques, not keys" — see docs/INNOVATION-cheques-not-keys.md (T7)
 - next free task: T3 web/ verification page (spec below)
-- run: `npm i && npm test && npm run agent -- scene1 && npm run agent -- scene2 && npm run verify`; Cyrus's: `node src/attest-cli.ts --offline --mock`
 
 ## T1 M1 receipts + MockSigner + harness — claude — done
-## T2 M2 devnet memo anchor + USDC pay + scripts/setup-devnet.ts — claude — code done, awaiting funding
+## T2 M2 devnet memo anchor + USDC pay + scripts/setup-devnet.ts — claude — done (verified on devnet)
 owns: src/solana/, scripts/setup-devnet.ts, .env.example
 
 ## T3 M3 verification page — unclaimed — todo
