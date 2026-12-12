@@ -1,19 +1,14 @@
 # TASKS.md — claim before coding (see AGENTS.md). Format: id · owner · status · owns
 
 ## HANDOFF (rewrite at end of every session)
-- T8 (cyrus, in progress): `npm run publish:web -- --build-only` builds web/dist snapshot (only the 2 data files, secret scan). NOT deployed: demo3.ai-vance.de already serves another app ("dealt", Hetzner nginx 46.224.24.118); waiting for cyrus to pick target.
-- done T3 (cyrus): `npm run web` -> http://localhost:5173. Counters ALLOWED/BLOCKED/HELD + "N/N intact"; mock badge; pay rows: amount, carrier, surcharges; BLOCKED/HELD: fired rule + detail. Offline checks (hash, sig + attested key, chain link vs prev row's stored AND recomputed hash) auto-run on load -> tamper = red hash, red next-row link, red banner.
-- "Verify" per row adds devnet memo/USDC check (VITE_RPC_URL) + attestation PDA check; rows without anchor_tx hide Explorer and show on-chain "skipped" (grey). On-chain path verified by claude against the real devnet run (8/8 on-chain green incl. USDC 4.80 transfer; tamper of row 8 -> red banner, 7/8).
-- tamper demo (offline data): `sed -i '' '4s/"amount_usdc":"4\.80","mint"/"amount_usdc":"9.80","mint"/' data/receipts.jsonl` then Reload. web typecheck: `npx tsc -p web/tsconfig.json`.
-- claude: M2 verified on devnet: scene1 paid 4.80 USDC to Northline (tx 35iVG7eAmsd1i5Ro…, transfer+memo in one tx), scene2 BLOCKED x2 anchored. Wallets funded; keys in .keys/ on Vladimir's laptop only.
-- run: offline `rm -rf data && for s in scene1 scene2 scene3; do AGENT=replay CHAIN=off npm run agent -- $s; done`; devnet `CHAIN=devnet npm run agent -- scene1` (then scene2/scene3).
-- TDX VM `manifest-tdx` RUNNING (GCP project website-remaster-515115, us-central1-a, c3-standard-4, hackathon credits). TEST-vm steps 1-4 PASS:
-  dmesg "Intel TDX", provider tdx_guest, quote 8000 bytes, REPORT_DATA matches YES, issue_tdx_challenge live on devnet
-  (tx 27aE6mRPkGiH9UYVmahqz5Kn9ZWXYe8ZHMvFuafUXn3NVgP9nmLQ8a2czHGi7UGgYb4HSPsR2jDck6XCmEdnMZHr, success). VM payer AwJr4DEZ… has 0.5 SOL.
-  Step 5 (register) not implemented; source-5 BackendPolicy PDA missing -> ask mentors. STOP THE VM after the demo:
-  `gcloud compute instances stop manifest-tdx --zone=us-central1-a`
-- Proposed, needs team OK: "Cheques, not keys" (docs/INNOVATION-cheques-not-keys.md, T7).
-- next free: T5 (npm run demo + README + backup video). Attestation PDA layout still unknown (T4).
+- Done T9 (codex): each agreement has a consignee public key; signed PODs are verified by the harness before pay. Scene4's forged DELIVERED feed blocks on `delivery_signature_valid`.
+- T9 checks: `npm test` (11 pass), `npm run typecheck`, and replay scenes 1-4 plus `npm run verify` pass. Scene1 pay ALLOWED; scene2 pay BLOCKED; scene3 pay BLOCKED/HELD/BLOCKED/BLOCKED; scene4 pay BLOCKED.
+- Run offline: `rm -rf data && for s in scene1 scene2 scene3 scene4; do AGENT=replay CHAIN=off npm run agent -- "$s"; done && npm run verify`.
+- T8 (cyrus, in progress): web snapshot builds with `npm run publish:web -- --build-only`; deployment target pending because demo3.ai-vance.de serves another app.
+- T3 web: `npm run web`; real devnet on-chain checks were clicked (8/8 green, including the 4.80 USDC transfer); tampering a receipt caused a red banner.
+- T5: demo command and README are done; backup video still needs recording.
+- T4: TDX VM `manifest-tdx` RUNNING in us-central1-a; registration blocked by missing BackendPolicy PDA. Stop the VM after demo with `gcloud compute instances stop manifest-tdx --zone=us-central1-a`.
+- T7 Cheques proposal awaits team approval.
 
 ## T1 M1 receipts + MockSigner + harness — claude — done
 ## T2 M2 devnet memo anchor + USDC pay + scripts/setup-devnet.ts — claude — done (verified on devnet)
@@ -65,8 +60,9 @@ owns: web/, scripts/publish-web.*, package.json "publish:web" script, TASKS.md
 - `npm run demo` (offline) / `CHAIN=devnet npm run demo -- --fresh` (devnet; each run pays 4.80 USDC, treasury ~15 USDC left) / `--no-pause` for recording
 - README: demo table, real-vs-mocked, threat model, how to verify, repo layout
 
-## T9 signed proof of delivery — owner: codex — status: in-progress
+## T9 signed proof of delivery — owner: codex — status: done
 owns: src/harness/, fixtures/, test/, scripts/sign-pods.ts, src/agent/tools.ts
 needs: TASKS.md claim and handoff updates
 - Verify consignee Ed25519 signatures over canonical POD fields before payment; reject forged, missing, or mismatched signatures.
 - Add signed POD fixtures, signer script, scene4 replay, and focused tests. Receipt contract remains frozen.
+- Done: `npx tsx scripts/sign-pods.ts` regenerates public keys and signatures with private keys discarded; scene4 deliberately retains the stale signature.
