@@ -5,6 +5,7 @@
 - T9 checks: `npm test` (11 pass), `npm run typecheck`, and replay scenes 1-4 plus `npm run verify` pass. Scene1 pay ALLOWED; scene2 pay BLOCKED; scene3 pay BLOCKED/HELD/BLOCKED/BLOCKED; scene4 pay BLOCKED.
 - Run offline: `rm -rf data && for s in scene1 scene2 scene3 scene4; do AGENT=replay CHAIN=off npm run agent -- "$s"; done && npm run verify`.
 - Done T11 (cyrus): all amounts x10,000 (scene1 48,000 USDC ALLOWED, FTL 245,000 HELD > 100,000 threshold; outcomes unchanged). Devnet: Circle faucet can't fund this, so BEFORE the next devnet run: `npm run setup:test-usdc -- --write-env` (own 6-decimal test-USDC mint, 5,000,000 to treasury, sets USDC_MINT). Tested end-to-end on a local validator: 48,000 test USDC paid, page Verify green.
+- Done T12 (cyrus): page redesigned (dark, zenteq style, canvas "living chain" hero: node per receipt, red flicker + break on failed checks, hover links node and row). Fonts from Google Fonts; prefers-reduced-motion gives a static frame.
 - Done T8 (cyrus): page live at https://demo3.ai-vance.de, now with x10,000 replay data scenes 1-4. After the final devnet run: `npm run publish:web` (needs SSH to host), then click Verify on a pay row. Rollback/details under T8.
 - T3 web: `npm run web`; real devnet on-chain checks were clicked (8/8 green, including the 4.80 USDC transfer); tampering a receipt caused a red banner.
 - T5: demo command and README are done; backup video still needs recording.
@@ -54,8 +55,8 @@ owns: src/solana/chain.ts, src/pipeline.ts (cheque branch only), scripts/attacke
 owns: src/solana/chain.ts (issueCheque/submitCheque), src/agent/tools.ts (submit_payment), scripts/attacker.ts, fixtures (scene2b)
 spec: docs/INNOVATION-cheques-not-keys.md §7
 
-## T12 page redesign (zenteq visual language + living-chain canvas) — cyrus — in-progress
-owns: web/ only. Verification logic unchanged; only markup/CSS/canvas.
+## T12 page redesign (zenteq visual language + living-chain canvas) — cyrus — done
+owns: web/ only. Verification logic unchanged; only markup/CSS/canvas (web/chainviz.ts). Tested at 1280px; tamper shows red "CHAIN BROKEN" in the canvas, red HUD, red banner.
 
 ## T11 realistic amounts (x10,000) + own devnet test-USDC mint — cyrus — done
 needs: src/agent/tools.ts (one example string 4.80 -> 48000.00)
