@@ -133,6 +133,14 @@ function offlineChecks(r: Row, prev: Row | undefined): Check[] {
   return [hash, sig, link, anchor];
 }
 
+const CIRCLE_DEVNET_USDC = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";
+/** "48000.00" -> "48,000.00" (string math, no floats). */
+function fmtAmt(v: unknown): string {
+  const m = /^(\d+)(\.\d+)?$/.exec(String(v ?? ""));
+  return m ? m[1].replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (m[2] ?? "") : String(v ?? "?");
+}
+const unit = (mint?: string | null) => (mint && mint !== CIRCLE_DEVNET_USDC ? "test USDC" : "USDC");
+
 // Check 4: memo + USDC transfer on devnet.
 async function anchorCheck(e: Envelope): Promise<Check> {
   const sigTx = e.chain?.anchor_tx;
@@ -147,9 +155,9 @@ async function anchorCheck(e: Envelope): Promise<Check> {
     let detail = "memo on devnet = manifest:v1:<hash>:<sig>";
     const p = e.receipt.payment;
     if (p) {
-      const t = tx.transfers.find((t) => t.amountBaseUnits === p.amount_base_units && (!t.destinationOwner || t.destinationOwner === p.recipient));
-      if (!t) return { name: "on-chain", status: "fail", detail: `memo ok, but no USDC transfer of ${p.amount_usdc} to ${short(p.recipient)} in tx` };
-      detail += `; USDC transfer ${p.amount_usdc} to ${short(t.destinationOwner ?? t.destination)}`;
+      const t = tx.transfers.find((t) => t.amountBaseUnits === p.amount_base_units && (!t.mint || t.mint === p.mint) && (!t.destinationOwner || t.destinationOwner === p.recipient));
+      if (!t) return { name: "on-chain", status: "fail", detail: `memo ok, but no transfer of ${fmtAmt(p.amount_usdc)} ${unit(p.mint)} (mint ${short(p.mint)}) to ${short(p.recipient)} in tx` };
+      detail += `; transfer ${fmtAmt(p.amount_usdc)} ${unit(p.mint)} to ${short(t.destinationOwner ?? t.destination)}`;
     }
     return { name: "on-chain", status: "ok", detail };
   } catch (err) {
@@ -212,12 +220,12 @@ function what(e: Envelope) {
   if (r.tool === "pay") {
     const amt = r.payment?.amount_usdc ?? r.args.amount_usdc;
     const cid = r.carrier_id ?? r.args.carrier_id;
-    out.push(`<div class="amount">${esc(amt)} USDC</div>`);
+    out.push(`<div class="amount">${esc(fmtAmt(amt))} ${esc(unit(r.payment?.mint))}</div>`);
     out.push(`<div>${esc(carriers[cid]?.name ?? cid ?? "unknown carrier")} <span class="dim">${esc(cid)}</span></div>`);
     if (r.invoice_id) out.push(`<div class="dim">invoice ${esc(r.invoice_id)} → ${esc(short(r.args.recipient_wallet ?? r.payment?.recipient))}</div>`);
     const s = Array.isArray(r.args.surcharges) ? r.args.surcharges : [];
     out.push(s.length
-      ? `<div class="surch">surcharges: ${s.map((x: any) => `${esc(x.type)} ${esc(x.amount_usdc)}`).join(", ")}</div>`
+      ? `<div class="surch">surcharges: ${s.map((x: any) => `${esc(x.type)} ${esc(fmtAmt(x.amount_usdc))}`).join(", ")}</div>`
       : `<div class="dim">no surcharges</div>`);
     if (r.decision === "ALLOWED" && !e.chain?.payment_tx) out.push(`<div class="dim">authorised, not sent (CHAIN=off)</div>`);
   } else {

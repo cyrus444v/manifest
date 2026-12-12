@@ -9,6 +9,7 @@
     "agent": "tsx src/run.ts",
     "demo": "tsx scripts/demo.ts",
     "setup:devnet": "tsx scripts/setup-devnet.ts",
+    "setup:test-usdc": "tsx scripts/setup-test-usdc.ts",
     "verify": "tsx scripts/verify-local.ts",
     "test": "tsx --test test/*.test.ts",
     "web": "vite web",
