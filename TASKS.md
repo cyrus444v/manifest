@@ -55,6 +55,10 @@ spec: docs/INNOVATION-cheques-not-keys.md §7
 owns: web/ only. needs: scripts/publish-web.mjs (mine, T8) to ship optional data/dcap.json + data/dcap-collateral.json
 spec: attestation panel button "Verify hardware quote »" (web/quote.ts), client-side: (1) REPORT_DATA recomputed from signer/slot_hash/nonce == attestation.report_data, (2) REPORT_DATA + MRTD from quote bytes (v4/v5 offsets) match, (3) challenge tx on devnet calls the verifier program, (4) data/dcap.json Intel DCAP result shown + mrtd/report_data cross-checked, else grey "Intel signature check: pending". Never fake green.
 
+## T19 in-browser DCAP — cyrus — in progress
+owns: web/ only
+spec: lazy-load @phala/dcap-qvl (pure JS) on "Verify hardware quote"; verify attestation quote against /dcap-collateral.json in the browser; own check "verified in your browser" (TCB status, signature, PCK chain), green only if it agrees with dcap.json; load failure -> grey retry. Vite: resolve.alias crypto -> empty shim, define global -> globalThis.
+
 ## T18 DCAP verification of the TDX quote — claude — done (+ variant A: Solana CC evidence)
 - Variant A (judging "record anyone can check, using Solana CC" while the CC registry has no TDX policy): `node scripts/anchor-dcap.mjs` after verify-dcap writes memo `manifest:dcap:v1:<sha256(dcap.json)>:<tcb>:<signer>:<challenge PDA>` (data/dcap-anchor.json). web/quote.ts (needs: cyrus's file) adds two checks to "Verify hardware quote": (3b) challenge ACCOUNT exists, owner = CC verifier, source 5, slot_hash+nonce = attestation; (5) memo hash = sha256 of the served dcap.json + signer + challenge. Tested: all green; editing one byte of dcap.json -> (5) red. Publish: ship data/dcap.json, dcap-collateral.json, dcap-anchor.json byte-for-byte (any reformatting breaks (5)).
 - Final run order on VM: run -> `node scripts/verify-dcap.mjs` -> `node scripts/anchor-dcap.mjs` (payer .keys/fee-payer.json).
