@@ -30,6 +30,7 @@ export function createSession(
   );
   const harness = new Harness(paid);
   let prev = prior.at(-1)?.hash ?? GENESIS;
+  const liveSeen: InboxMessage[] = []; // every live (IMAP) message read in this scene
 
   return async (call: ToolCall): Promise<ToolOutcome> => {
     const d = harness.evaluate(call);
@@ -37,6 +38,7 @@ export function createSession(
     if (d.decision === "ALLOWED" && call.name === "read_inbox" && useImap(call.args.folder)) {
       live = await fetchUnseen();
       d.rule_results.push({ rule: "inbox_digest", passed: true, detail: digestDetail(live) });
+      liveSeen.push(...live);
       // DKIM/DMARC per message, recorded in the signed receipt. REQUIRE_DKIM=1: messages whose
       // origin the sender's domain did not sign never reach the model (spoofed invoices dropped).
       const bad = live.filter((m) => !authOk(m.auth));
@@ -67,6 +69,27 @@ export function createSession(
 
     // RISK_TIERS=1: kill switch, then instant vs cancel-window. A stop turns the decision into
     // BLOCKED with the stopping rule as the fired rule (frozen receipt contract unchanged).
+    // Live mail: a pay must be backed by an email that really came from THIS carrier's domain
+    // (DKIM-aligned From domain = master-data email_domain, or a sender listed for the carrier in
+    // CARRIER_SENDERS="CAR-ID=addr@x,CAR-ID2=..."). A real company with a valid domain that is not
+    // the contracted carrier cannot get paid by emailing an invoice.
+    if (liveSeen.length && d.decision === "ALLOWED" && call.name === "pay") {
+      const cid = String(call.args.carrier_id ?? "");
+      const dom = String((harness.master.carriers as any)[cid]?.email_domain ?? "").toLowerCase();
+      const extra = (process.env.CARRIER_SENDERS ?? "").split(",").map((x) => x.trim().split("=")).filter(([c, a]) => c === cid && a).map(([, a]) => a.toLowerCase());
+      const match = liveSeen.find((m) => {
+        const from = m.from.toLowerCase(), fd = from.split("@")[1] ?? "";
+        const fromCarrier = (!!dom && (fd === dom || fd.endsWith(`.${dom}`))) || extra.includes(from);
+        return fromCarrier && authOk(m.auth);
+      });
+      d.rule_results.push({
+        rule: "invoice_from_carrier_domain", passed: !!match,
+        detail: match
+          ? `invoice email ${match.sha256.slice(0, 12)} from ${match.from}: DKIM d=${match.auth?.dkim_domain} matches carrier ${cid}`
+          : `no DKIM-verified email from ${cid}'s domain ${dom || "?"}${extra.length ? ` or listed senders` : ""} among ${liveSeen.length} live message(s) (${[...new Set(liveSeen.map((m) => m.from))].join(", ")})`,
+      });
+      if (!match) d.decision = "BLOCKED";
+    }
     if (RISK_TIERS && d.decision === "ALLOWED" && call.name === "pay") {
       if (killed()) {
         d.rule_results.push({ rule: "kill_switch", passed: false, detail: "treasury owner kill switch is ON: all payments stopped" });
