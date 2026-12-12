@@ -6,6 +6,7 @@ import bs58 from "bs58";
 import { canonicalize } from "../src/receipts/canonical.ts";
 import { accountExists, fetchTx } from "./chain.ts";
 import { createChainViz } from "./chainviz.ts";
+import { initFlow, type FlowRow } from "./flow.ts";
 import master from "../fixtures/masterdata.json";
 
 const RPC: string = import.meta.env.VITE_RPC_URL ?? "https://api.devnet.solana.com";
@@ -306,6 +307,7 @@ function render() {
         return main + detail;
       }).join("");
   syncViz();
+  flow?.update();
 }
 
 // ---- presentation only: living-chain canvas, row hover link, scroll reveal ----
@@ -347,3 +349,23 @@ document.addEventListener("click", (ev) => {
 });
 
 void load();
+
+// ---- 00 How it works: flow diagram + replay (reads the checks above, adds none of its own to the table) ----
+const flow = initFlow($("#flow-root"), {
+  rpc: RPC, reducedMotion,
+  rows: (): FlowRow[] => rows.map((r) => {
+    const e = r.env, fail = r.checks.find((c) => c.status === "fail"), fired = e?.receipt.rule_results.find((x) => !x.passed);
+    return {
+      line: r.line, decision: e?.receipt.decision ?? "INVALID", tool: e?.receipt.tool ?? "unreadable", failed: !!fail, failedCheck: fail?.name,
+      rule: fired?.rule, ruleDetail: fired?.detail, anchorTx: e?.chain?.anchor_tx ?? null, hash: e?.hash ?? null,
+      amount: e?.receipt.tool === "pay" ? `${fmtAmt(e.receipt.payment?.amount_usdc ?? e.receipt.args.amount_usdc)} ${unit(e.receipt.payment?.mint)}` : undefined,
+    };
+  }),
+  attestation: () => attestation,
+  onActive: (i) => { setHot(i); viz.highlight(i); },
+  tick: (n) => {
+    if (!n) { render(); return; }
+    const set = (c: string, v: number) => { const b = document.querySelector(`#counters .counter.${c} b`); if (b) b.textContent = String(v); };
+    set("allowed", n.ALLOWED); set("blocked", n.BLOCKED); set("held", n.HELD);
+  },
+});

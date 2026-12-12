@@ -30,7 +30,7 @@ export function createChainViz(canvas: HTMLCanvasElement, opts: { onHover(i: num
   // Chain laid out on a slowly turning helix: chain order stays readable, depth gives the "brain" feel.
   function layout(time: number): P[] {
     const n = nodes.length, rot = opts.reducedMotion ? 0.5 : time * 0.00012, wide = w > 900;
-    const cx = wide ? w * 0.7 : w * 0.5, cy = h * (wide ? 0.5 : 0.36);
+    const cx = wide ? w * 0.7 : w * 0.5, cy = h * 0.5;
     const R = wide ? w * 0.23 : w * 0.4, turns = Math.max(1.6, n / 9);
     return nodes.map((_, i) => {
       const k = n > 1 ? i / (n - 1) : 0.5, sd = seeds[i];

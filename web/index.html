@@ -134,6 +134,50 @@
     .check.skip, .check.pending { color: var(--ink-dim); }
     .empty { text-align: center; padding: 40px; color: var(--ink-dim); }
 
+
+    /* 00 flow */
+    .flow-ctl { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+    #flow-jump.on { border-color: var(--red); color: var(--red); }
+    #flow-status { margin-left: 8px; color: var(--ink); }
+    .flow-svg { background: var(--bg-el); border: 1px solid var(--line); border-radius: 8px; padding: 26px 18px 14px; }
+    #flow { width: 100%; height: auto; display: block; overflow: visible; }
+    #flow text { font-family: var(--mono); }
+    #flow .stage rect, #flow .sub rect { fill: #141414; stroke: var(--line); }
+    #flow .stage, #flow .sub { cursor: pointer; }
+    #flow .stage:hover rect, #flow .sub:hover rect, #flow .stage:focus rect, #flow .sub:focus rect { stroke: #8c8c8c; outline: none; }
+    #flow .solbox rect { fill: none; stroke: #3a3a3a; }
+    #flow .boundary rect { fill: none; stroke-width: 1.5; stroke-dasharray: 6 5; }
+    #flow .boundary.tdx rect { stroke: var(--green); } #flow .boundary.tdx text { fill: var(--green); }
+    #flow .boundary.mock rect { stroke: var(--red); } #flow .boundary.mock text { fill: var(--red); }
+    #flow .t-bound { font-size: 12px; font-weight: 600; letter-spacing: .08em; }
+    #flow .t-eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .1em; fill: #fff; }
+    #flow .t-sub { font-size: 11px; font-weight: 600; letter-spacing: .08em; fill: #fff; }
+    #flow .t-line { font-size: 12px; fill: var(--ink-muted); font-family: var(--sans); }
+    #flow .t-warn { fill: var(--amber); }
+    #flow .t-bad { fill: var(--red); font-weight: 600; }
+    #flow .t-dim { font-size: 10.5px; fill: var(--ink-low); }
+    #flow .t-link { font-size: 10.5px; fill: #fff; text-decoration: underline; }
+    #flow .t-arrow { font-size: 11px; fill: var(--ink-low); letter-spacing: .04em; }
+    #flow .arrow line { stroke: #5c5c5c; stroke-width: 1.2; }
+    #flow .t-rule { font-size: 10.5px; fill: var(--ink-low); transition: fill .2s; }
+    #flow .t-rule.hit { fill: #fff; font-weight: 600; }
+    #flow .t-verdict { font-size: 13px; font-weight: 600; letter-spacing: .08em; fill: #fff; }
+    #flow .t-verdict.allowed { fill: var(--green); } #flow .t-verdict.blocked, #flow .t-verdict.fail { fill: var(--red); } #flow .t-verdict.held { fill: var(--amber); }
+    #flow .dot.ok { fill: var(--green); } #flow .dot.pending { fill: #5c5c5c; } #flow .dot.fail { fill: var(--red-strong); }
+    #flow .tok { fill: #fff; } #flow .tok-glow { fill: rgba(255,255,255,.18); }
+    #flow #token.allowed .tok { fill: var(--green); } #flow #token.blocked .tok, #flow #token.fail .tok { fill: var(--red-strong); } #flow #token.held .tok { fill: var(--amber); }
+    #flow #token.fail .tok-glow { fill: rgba(255,42,42,.35); }
+    #flow .t-tok { font-size: 12px; font-weight: 600; fill: #fff; paint-order: stroke; stroke: #050505; stroke-width: 4px; }
+    .flow-explain { margin: 14px 0 0; color: var(--ink); min-height: 1.5em; }
+    .flow-steps { display: none; color: var(--ink-muted); margin: 14px 0 0; padding-left: 22px; }
+    .flow-steps li { margin: 4px 0; }
+    #flow-root.static .flow-steps { display: block; }
+    @media (max-width: 900px) {
+      .hero { height: auto; min-height: 0; }
+      #viz { position: relative; height: 300px; }
+      .hero .wrap { height: auto; padding-top: 8px; }
+      .hero-hud { position: relative; top: 0; left: 0; right: 0; padding: 18px 20px 0; }
+    }
     footer { margin: 96px 0 48px; padding-top: 24px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
 
     /* entrance motion */
@@ -153,7 +197,7 @@
   <header class="bar">
     <div class="wrap">
       <div class="brand">Manifest <span>//</span> receipts</div>
-      <nav><a href="#verify">01 Verify</a><a href="#ledger">02 Ledger</a><a href="#how">03 How</a></nav>
+      <nav><a href="#how-it-works">00 How</a><a href="#verify">01 Verify</a><a href="#ledger">02 Ledger</a><a href="#how">03 Tamper</a></nav>
       <button id="reload">Reload</button>
       <button id="verify-all" class="cta">Verify all</button>
     </div>
@@ -178,6 +222,12 @@
   </section>
 
   <main class="wrap">
+    <section class="block reveal" id="how-it-works">
+      <p class="eyebrow">00 How it works</p>
+      <h2>The agent can be fooled. The chain of receipts can't.</h2>
+      <div id="flow-root"></div>
+    </section>
+
     <section class="block reveal" id="verify">
       <p class="eyebrow">01 Verify</p>
       <h2>Who signed, and is every receipt still intact?</h2>
