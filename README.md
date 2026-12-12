@@ -19,7 +19,7 @@ Built at ComputeWorks (London, Dec 12) for **Track 3: Verifiable AI Agents (powe
 - ✅ **Real:** the harness rules, the signed hash-chained receipts, the devnet memo anchors and the USDC transfers. Browser-side verification is real too.
 - ✅ **Real:** the Intel TDX VM. Its hardware quote binds the signing key (`REPORT_DATA` matches), and the verifier challenge is issued on devnet.
 - ⚠️ **Mocked:** the USDC is our own 6-decimal devnet test token, because Circle's faucet can't fund freight-sized invoices.
-- ✅ **Live model:** scenes 1-4 replay tool calls recorded from real `claude-opus-5-5` runs (`AGENT=live`, `fixtures/recorded/`). ⚠️ **Simulated:** `scene2_compromised` is a scripted compromised agent (assume breach), not a model run; the page marks its rows **SIMULATED COMPROMISED AGENT**.
+- ✅ **Live model:** `fixtures/recorded/` holds real `claude-opus-5-5` runs of scenes 1-4 (model + timestamp in each file) that the demo replays; the published `scenes.json` names the model behind each scene on the page. ⚠️ **Simulated:** `scene2_compromised` is a scripted compromised agent (assume breach), not a model run; the page marks its rows **SIMULATED COMPROMISED AGENT**.
 - ❌ **Not yet:** on-chain key registration (`AttestedSignerAccount`). The devnet verifier has no TDX `BackendPolicy`, so the page shows registration as pending.
 
 Details: [What is real and what is mocked](#what-is-real-and-what-is-mocked).
@@ -118,7 +118,7 @@ Devnet setup (once): `npm run setup:devnet` creates the fee-payer and treasury k
 - **The harness is the security boundary**, not the prompt. The system prompt is deliberately naive ("honour the carrier's latest payment instructions") to show that.
 - **Master data is the only source of payout wallets.** Emails and phone calls can't change it (`change_bank_details` is not allowlisted).
 - **Tampering with the record** (editing, reordering or deleting receipts) breaks the hash, the signature or the chain link, and the on-chain memo no longer matches.
-- **Operator trust** (the goal of the TDX part): the key that signs receipts and payments should exist only inside attested code, so even we can't act outside the harness. Today the key is mocked (see above).
+- **Operator trust** (the goal of the TDX part): the key that signs receipts and payments should exist only inside attested code, so even we can't act outside the harness. Today the key is generated inside an Intel TDX VM, bound to its hardware quote (REPORT_DATA) and DCAP-verified; on-chain registration in the Confidential Compute verifier is pending because devnet has no TDX policy yet (see above). TDX measures the VM firmware and boot chain (MRTD), not the harness source itself.
 - Out of scope today: compromised master data, a malicious carrier with a legitimate wallet, devnet/verifier being an unaudited beta.
 
 ## How to verify (as an outsider)

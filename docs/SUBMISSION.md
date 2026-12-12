@@ -14,14 +14,14 @@ Manifest is a trust layer for AI agents that pay freight invoices. The model onl
 
 **A blocked call that leaves the harness.** The agent can request `change_bank_details` or a `pay` to a wallet that is not in master data. Neither is allowed. `change_bank_details` is not on the tool allowlist. A `pay` to any other wallet fails `wallet_matches_master_data`. Both decisions are signed and anchored. The scripted breach that tries this is `scene2_compromised` (simulated; see below). In the live scene 2 recording, the model reads the same phishing mail and calls `flag_for_review` instead of paying.
 
-**A record anyone can check, using Solana Confidential Compute.** Every receipt is hash-chained and anchored on Solana devnet. The signing key was generated in an Intel TDX VM and bound into the quote's `REPORT_DATA`. The freshness challenge is on-chain: [`issue_tdx_challenge`](https://explorer.solana.com/tx/27aE6mRPkGiH9UYVmahqz5Kn9ZWXYe8ZHMvFuafUXn3NVgP9nmLQ8a2czHGi7UGgYb4HSPsR2jDck6XCmEdnMZHr?cluster=devnet) on the Confidential Compute verifier [`EKfHCTnsbRQfURsdmzkmuoxUx7DVt8WsQ5X7t49ZZZh`](https://explorer.solana.com/address/EKfHCTnsbRQfURsdmzkmuoxUx7DVt8WsQ5X7t49ZZZh?cluster=devnet). Intel DCAP verification of that quote is **UpToDate** (quote signature, QE report, PCK chain, TCB), done off-chain with `@phala/dcap-qvl`, and the result hash is anchored on devnet (`manifest:dcap:v1:…`). The verification page recomputes the receipt hash, signature, and chain, reads the memo and the transfer from devnet, and can re-check the quote in the browser. On-chain registration of the key (`AttestedSignerAccount`) is still pending: devnet has no TDX allowlist.
+**A record anyone can check, using Solana Confidential Compute.** Every receipt is hash-chained and anchored on Solana devnet. The signing key was generated in an Intel TDX VM and bound into the quote's `REPORT_DATA`. The freshness challenge is on-chain: [`issue_tdx_challenge`](https://explorer.solana.com/tx/3TWBrutpEKGMnwMcaoirskWvBzv4cD5JmYhQY7YQqCQJW1QMaxQAHhckn7mPugFvhZVR5oxtDkGiuGo3VG3eGwHi?cluster=devnet) on the Confidential Compute verifier [`EKfHCTnsbRQfURsdmzkmuoxUx7DVt8WsQ5X7t49ZZZh`](https://explorer.solana.com/address/EKfHCTnsbRQfURsdmzkmuoxUx7DVt8WsQ5X7t49ZZZh?cluster=devnet). Intel DCAP verification of that quote is **UpToDate** (quote signature, QE report, PCK chain, TCB), done off-chain with `@phala/dcap-qvl`, and the result hash is anchored on devnet (`manifest:dcap:v1:…`). The verification page recomputes the receipt hash, signature, and chain, reads the memo and the transfer from devnet, and can re-check the quote in the browser. On-chain registration of the key (`AttestedSignerAccount`) is still pending: devnet has no TDX allowlist.
 
 ## What is real, simulated, or pending
 
 **Real**
 
 - Harness rules, signed hash-chained receipts, devnet memo anchors, and test-USDC transfers.
-- Scenes 1–4: tool calls recorded from live `claude-opus-5-5` runs and replayed.
+- Scenes 1–4: live `claude-opus-5-5` runs recorded in `fixtures/recorded/` (model + timestamp per file) and replayed; `scenes.json` labels each published scene.
 - Live email: `INBOX_SOURCE=imap` reads a real mailbox (UNSEEN messages over IMAP). The shipment used for that path is SHP-1007.
 - Intel TDX signing key [`yHZPZ2rUTrrz11JJHRa5uYyWBVwxAXHjgC74GVhCLgQ`](https://explorer.solana.com/address/yHZPZ2rUTrrz11JJHRa5uYyWBVwxAXHjgC74GVhCLgQ?cluster=devnet), generated in memory in the VM. The hardware quote binds that key (`REPORT_DATA`).
 - DCAP: **UpToDate**, verified off-chain, and anchored on devnet. The page's **Verify hardware quote** check compares the quote, the published DCAP result, and the anchor memo.
@@ -44,13 +44,15 @@ Manifest is a trust layer for AI agents that pay freight invoices. The model onl
 - Verification page: https://demo3.ai-vance.de
 - Signing key: https://explorer.solana.com/address/yHZPZ2rUTrrz11JJHRa5uYyWBVwxAXHjgC74GVhCLgQ?cluster=devnet
 - Payment tx (current public run, 48,000 test USDC): https://explorer.solana.com/tx/5A3cZvxriqRm7uyswwf85GJ72pnXeLEqzYahE8LiGTBHQS34cg47X5dJ7sHMYygd8b8YZsjsN9aeSP664zxnSWzt?cluster=devnet
-- Confidential Compute challenge tx: https://explorer.solana.com/tx/27aE6mRPkGiH9UYVmahqz5Kn9ZWXYe8ZHMvFuafUXn3NVgP9nmLQ8a2czHGi7UGgYb4HSPsR2jDck6XCmEdnMZHr?cluster=devnet
+- Confidential Compute challenge tx: https://explorer.solana.com/tx/3TWBrutpEKGMnwMcaoirskWvBzv4cD5JmYhQY7YQqCQJW1QMaxQAHhckn7mPugFvhZVR5oxtDkGiuGo3VG3eGwHi?cluster=devnet
 - Confidential Compute verifier: https://explorer.solana.com/address/EKfHCTnsbRQfURsdmzkmuoxUx7DVt8WsQ5X7t49ZZZh?cluster=devnet
+- Blocked action (agent asks to change the carrier's bank details; BLOCKED receipt anchored): https://explorer.solana.com/tx/65W7JThPPsxH9YCfRPR4F7AG1MV14aSVcV4oZivJLSGFSNc7LmijhWvZwraRNKMWMxcoDz8CNJpdeayhivVccDiZ?cluster=devnet
+- Blocked payment to an attacker wallet not in master data (BLOCKED receipt anchored): https://explorer.solana.com/tx/2QNtxcAHU4JNjJMXfEdwewgXYZwMTTMyvPxewYVec6au6F4xwdKsRkdov8TLEGmEzJ2BdpLSX6C7V4qHqq74yr37?cluster=devnet
+- Confidential Compute challenge account (owned by the verifier, holds our slot_hash + nonce): https://explorer.solana.com/address/9XZC2ZkXWLtvAfCd2zssE6qMCSoGvdQwvc8Cp3fTjF5T?cluster=devnet
+- Intel DCAP result anchored on devnet (memo = sha256 of the published dcap.json, TCB UpToDate, signer, challenge): https://explorer.solana.com/tx/59BmfNoHNM8yoVa1dL1Mz943MusDsnrY6mpskqkbm6LLE3gqx4zpELRZeCuLP7KDh4rNNA91BidNKxaybippeqXg?cluster=devnet
 
-## Placeholders
+## Honest limits
 
-Replace each line before the form is sent. Do not delete the marker.
-
-- **PLACEHOLDER final-run payment tx:** not yet. The fresh program plus TDX run has not been published. Paste the explorer URL of that payment here. Until then, use the current public payment tx above.
-- **PLACEHOLDER T20 rejected-replay simulation:** not yet. Paste the result or link when the rejected replay exists.
-- **PLACEHOLDER video link:** not yet. Paste the demo video URL here.
+- The signing key is generated inside an Intel TDX VM and bound to a DCAP-verified quote, but it is not yet registered on-chain: the devnet Confidential Compute verifier has no TDX policy, and the ComputeWorks SolanaKit README notes that no TDX enrolment has been demonstrated upstream. DCAP, which the verifier would run on-chain, runs off-chain here and is re-runnable (`node scripts/verify-dcap.mjs --offline`).
+- TDX measures the VM firmware and boot chain (MRTD), not the harness source.
+- The USDC is our own devnet test token.
