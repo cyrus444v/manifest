@@ -20,6 +20,10 @@ export type InboxMessage = {
   sha256: string; // of the raw RFC 822 source, hex
 };
 
+// Account notices from the mailbox provider (sign-in / security alerts) are not
+// invoices: skipped, left unread, not shown to the model, not in the digest.
+export const SKIP_SENDERS = /@(accounts\.)?google\.com$/i;
+
 export const useImap = (folder: unknown) => process.env.INBOX_SOURCE === "imap" && folder === LIVE_FOLDER;
 
 /** HTML -> plain text without a DOM: drop script/style, turn block tags into newlines, strip tags, decode basic entities. */
@@ -59,6 +63,13 @@ export async function toInboxMessage(raw: Buffer, fallbackDate?: Date): Promise<
 export const digestDetail = (msgs: InboxMessage[]) =>
   `inbox digest: ${msgs.length ? msgs.map((m) => m.sha256).join(",") : "(no unseen messages)"}`;
 
+/** Gmail shows app passwords as "abcd efgh ijkl mnop"; pasted values often keep the
+ *  spaces or smart quotes. IMAP wants the 16 letters only. Other passwords pass unchanged. */
+export function normalizeAppPassword(pw: string): string {
+  const unq = pw.trim().replace(/^["'<\u201c\u201d\u2018\u2019]+|["'>\u201c\u201d\u2018\u2019]+$/g, "");
+  return /^[a-z]{4}( ?[a-z]{4}){3}$/.test(unq) ? unq.replace(/ /g, "") : pw;
+}
+
 /** Fetch all UNSEEN messages in INBOX, oldest first, then mark them \Seen. */
 export async function fetchUnseen(): Promise<InboxMessage[]> {
   const { IMAP_HOST, IMAP_PORT, IMAP_USER, IMAP_PASSWORD } = process.env;
@@ -67,8 +78,7 @@ export async function fetchUnseen(): Promise<InboxMessage[]> {
     host: IMAP_HOST,
     port: Number(IMAP_PORT ?? 993),
     secure: Number(IMAP_PORT ?? 993) === 993,
-    // Gmail shows app passwords as "abcd efgh ijkl mnop"; IMAP wants them without spaces.
-    auth: { user: IMAP_USER, pass: /^[a-z]{4}( [a-z]{4}){3}$/.test(IMAP_PASSWORD) ? IMAP_PASSWORD.replace(/ /g, "") : IMAP_PASSWORD },
+    auth: { user: IMAP_USER, pass: normalizeAppPassword(IMAP_PASSWORD) },
     logger: false, // imapflow's logger would print protocol traffic
   });
   try {
@@ -85,10 +95,13 @@ export async function fetchUnseen(): Promise<InboxMessage[]> {
   try {
     const uids = (await client.search({ seen: false }, { uid: true })) || [];
     if (uids.length) {
-      for await (const msg of client.fetch(uids, { source: true, internalDate: true }, { uid: true })) {
+      const read: number[] = [];
+      for await (const msg of client.fetch(uids, { source: true, internalDate: true, envelope: true }, { uid: true })) {
+        if (SKIP_SENDERS.test(msg.envelope?.from?.[0]?.address ?? "")) continue;
         if (msg.source) out.push(await toInboxMessage(msg.source, msg.internalDate ? new Date(msg.internalDate) : undefined));
+        read.push(msg.uid);
       }
-      await client.messageFlagsAdd(uids, ["\\Seen"], { uid: true });
+      if (read.length) await client.messageFlagsAdd(read, ["\\Seen"], { uid: true });
     }
   } finally {
     lock.release();

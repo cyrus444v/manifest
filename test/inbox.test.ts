@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { BODY_CAP, digestDetail, htmlToText, toInboxMessage, useImap } from "../src/inbox/imap.ts";
+import { BODY_CAP, digestDetail, htmlToText, normalizeAppPassword, toInboxMessage, useImap } from "../src/inbox/imap.ts";
 import { Harness } from "../src/harness/harness.ts";
 
 const raw = (contentType: string, body: string) =>
@@ -62,4 +62,11 @@ test("SHP-1007 live-demo shipment: legit invoice ALLOWED, wallet swap and uncont
   assert.equal(bec.rule_results.find((r) => !r.passed)?.rule, "wallet_matches_master_data");
   const sur = h.evaluate({ name: "pay", args: { ...pay, invoice_id: "INV-LIVE-03", amount_usdc: "40500.00", surcharges: [{ type: "waiting_time", amount_usdc: "2500.00" }] } });
   assert.equal(sur.rule_results.find((r) => !r.passed)?.rule, "surcharges_in_contract");
+});
+
+test("Gmail app password: spaces and pasted smart quotes removed; other passwords untouched", () => {
+  assert.equal(normalizeAppPassword("abcd efgh ijkl mnop"), "abcdefghijklmnop");
+  assert.equal(normalizeAppPassword("\u201cabcd efgh ijkl mnop\u201d"), "abcdefghijklmnop");
+  assert.equal(normalizeAppPassword("<abcd efgh ijkl mnop>"), "abcdefghijklmnop");
+  assert.equal(normalizeAppPassword("Not An App Pw!"), "Not An App Pw!");
 });
