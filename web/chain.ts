@@ -2,7 +2,19 @@
 export type Transfer = { mint: string | null; amountBaseUnits: string; destination: string; destinationOwner: string | null };
 export type ParsedTx = { found: boolean; err: unknown; memos: string[]; transfers: Transfer[] };
 
-async function rpc(url: string, method: string, params: unknown[]): Promise<any> {
+// Public devnet RPC rate-limits bursts (HTTP 429): retry with backoff.
+async function rpc(url: string, method: string, params: unknown[], tries = 6): Promise<any> {
+  for (let i = 0; ; i++) {
+    try {
+      return await rpcOnce(url, method, params);
+    } catch (e) {
+      if (i >= tries - 1 || !/429|Too many/i.test(String((e as Error).message))) throw e;
+      await new Promise((r) => setTimeout(r, 700 * 2 ** i));
+    }
+  }
+}
+
+async function rpcOnce(url: string, method: string, params: unknown[]): Promise<any> {
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

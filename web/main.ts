@@ -1,5 +1,5 @@
 // Manifest verification page: everything is checked client-side.
-import { sha256 } from "@noble/hashes/sha2.js";
+import { sha256, sha512 } from "@noble/hashes/sha2.js";
 import { bytesToHex, hexToBytes, utf8ToBytes } from "@noble/hashes/utils.js";
 import nacl from "tweetnacl";
 import bs58 from "bs58";
@@ -25,7 +25,29 @@ type Attestation = {
   mock: boolean; kind: string; enclave_mode: string; signer_pubkey: string; verifier_program: string;
   attested_signer_pda: string | null; measurement: string | null; expires_unix: number | null;
   created_at: string; fallback_reason?: string; note: string;
+  quote_hex?: string; report_data?: string; slot_hash?: string; nonce?: string; slot?: string;
+  challenge?: string | null; challenge_tx?: string | null;
 };
+
+// Intel TDX key binding, recomputed in the browser (mirrors src/attestation.ts expectedReportData):
+//   REPORT_DATA = SHA-512(u32le(42) || domain || signer || SHA-256(signer||slot_hash||0^32||0^32) || slot_hash || 0^32 || 0^32 || nonce)
+// and compared with the REPORT_DATA field inside the hardware quote (TD body @ 520..584).
+function tdxBinding(a: Attestation): { ok: boolean; mrtd: string; detail: string } {
+  const q = hexToBytes(a.quote_hex!);
+  const ver = q[0] | (q[1] << 8);
+  const body = ver === 4 ? 48 : ver === 5 ? 54 : -1;
+  if (body < 0) return { ok: false, mrtd: "", detail: `unsupported quote version ${ver}` };
+  const signer = bs58.decode(a.signer_pubkey), slotHash = hexToBytes(a.slot_hash!), nonce = hexToBytes(a.nonce!), z = new Uint8Array(32);
+  const cat = (...xs: Uint8Array[]) => { const o = new Uint8Array(xs.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of xs) { o.set(x, i); i += x.length; } return o; };
+  const domain = utf8ToBytes("solana-confidential-compute/v1/report-data");
+  const len = new Uint8Array([domain.length, 0, 0, 0]);
+  const expected = bytesToHex(sha512(cat(len, domain, signer, sha256(cat(signer, slotHash, z, z)), slotHash, z, z, nonce)));
+  const inQuote = bytesToHex(q.subarray(body + 520, body + 584));
+  const mrtd = bytesToHex(q.subarray(body + 136, body + 184));
+  return expected === inQuote
+    ? { ok: true, mrtd, detail: `REPORT_DATA in the ${q.length}-byte quote (v${ver}) binds signer ${short(a.signer_pubkey)} to on-chain challenge` }
+    : { ok: false, mrtd, detail: "REPORT_DATA in the quote does NOT match signer + challenge" };
+}
 type Status = "ok" | "fail" | "skip" | "pending";
 type Check = { name: string; status: Status; detail: string };
 type Row = { line: number; env: Envelope | null; parseError?: string; recomputed: string | null; checks: Check[] };
@@ -131,13 +153,26 @@ async function anchorCheck(e: Envelope): Promise<Check> {
     }
     return { name: "on-chain", status: "ok", detail };
   } catch (err) {
-    return { name: "on-chain", status: "fail", detail: `RPC error: ${(err as Error).message}` };
+    // network/RPC problem is not evidence of tampering: show as unverified, not failed
+    return { name: "on-chain", status: "skip", detail: `could not reach devnet RPC (${(err as Error).message}); click Verify to retry` };
   }
 }
 
 // Check 5: attestation record.
 async function attestationCheck(): Promise<Check> {
   if (!attestation) return { name: "attestation", status: "fail", detail: "no /attestation.json" };
+  if (!attestation.mock && attestation.quote_hex && !attestation.attested_signer_pda) {
+    const b = tdxBinding(attestation);
+    if (!b.ok) return { name: "attestation", status: "fail", detail: b.detail };
+    let ch = "";
+    if (attestation.challenge_tx) {
+      try {
+        const t = await fetchTx(RPC, attestation.challenge_tx);
+        ch = t.found && !t.err ? "; challenge tx confirmed on devnet" : "; challenge tx NOT found on devnet";
+      } catch { ch = "; challenge tx: RPC error"; }
+    }
+    return { name: "attestation", status: "ok", detail: `${b.detail}${ch}. On-chain registration pending (verifier has no TDX policy on devnet); Intel cert chain not checked in-browser.` };
+  }
   if (attestation.mock || !attestation.attested_signer_pda)
     return { name: "attestation", status: "skip", detail: "no on-chain attestation (mock)" };
   try {
@@ -146,7 +181,7 @@ async function attestationCheck(): Promise<Check> {
     const exp = attestation.expires_unix ? new Date(attestation.expires_unix * 1000).toISOString() : "n/a";
     return { name: "attestation", status: "ok", detail: `PDA exists (${a.bytes} bytes); measurement ${short(attestation.measurement, 8)}, expires ${exp}` };
   } catch (err) {
-    return { name: "attestation", status: "fail", detail: `RPC error: ${(err as Error).message}` };
+    return { name: "attestation", status: "skip", detail: `could not reach devnet RPC (${(err as Error).message})` };
   }
 }
 
@@ -206,6 +241,13 @@ function render() {
          <span>signer <code>${esc(a.signer_pubkey)}</code></span>
          ${a.fallback_reason ? `<div class="dim">fallback: ${esc(a.fallback_reason)}</div>` : ""}
          <div class="dim">${esc(a.note)}</div>`
+      : a.quote_hex && !a.attested_signer_pda
+      ? `<span class="badge genuine">INTEL TDX · hardware quote</span>
+         <span>signer <code>${esc(a.signer_pubkey)}</code></span>
+         <dl><dt>MRTD (VM measurement)</dt><dd><code>${esc(a.measurement)}</code></dd>
+         <dt>challenge</dt><dd>${a.challenge_tx ? `<a href="https://explorer.solana.com/tx/${esc(a.challenge_tx)}?cluster=devnet" target="_blank">${esc(short(a.challenge_tx))} ↗</a>` : "none (offline)"}</dd>
+         <dt>registration</dt><dd>pending: devnet verifier has no Intel TDX policy yet</dd></dl>
+         <div class="dim">${esc(a.note)}</div>`
       : `<span class="badge genuine">ATTESTED · ${esc(a.enclave_mode)}</span>
          <dl><dt>signer</dt><dd><code>${esc(a.signer_pubkey)}</code></dd>
          <dt>PDA</dt><dd><code>${esc(a.attested_signer_pda)}</code></dd>
@@ -260,7 +302,7 @@ document.addEventListener("click", (ev) => {
   const v = t.closest<HTMLElement>("[data-verify]");
   if (v) void verifyRow(Number(v.dataset.verify));
   if (t.id === "reload") void load();
-  if (t.id === "verify-all") rows.forEach((_, i) => void verifyRow(i));
+  if (t.id === "verify-all") void (async () => { for (let i = 0; i < rows.length; i++) { await verifyRow(i); await new Promise((r) => setTimeout(r, 150)); } })();
 });
 
 void load();
