@@ -11,7 +11,7 @@
 - T5: demo command and README are done; backup video still needs recording.
 - T4: TDX VM `manifest-tdx` RUNNING in us-central1-a; registration blocked by missing BackendPolicy PDA. Stop the VM after demo with `gcloud compute instances stop manifest-tdx --zone=us-central1-a`.
 - Done T7 (claude): cheques. `PAY_MODE=cheque CHAIN=devnet npm run demo -- --fresh` adds scene 5 (scripts/attacker.ts + scripts/completeness.ts). Details: docs/INNOVATION-cheques-not-keys.md §7.
-- Done T10 (claude): SIGNER=tdx on the VM; laptop data/ holds the TDX-signed run (22 receipts), page shows green INTEL TDX panel. Mock run kept as data/*.mock*.json.
+- Done T10+T7 one-key (claude): on the VM `sudo -E env PATH=$PATH SIGNER=tdx CHAIN=devnet PAY_MODE=cheque ONE_KEY=1 npx tsx src/run.ts scene1 scene2 scene3 scene4` -> TDX key yHZPZ2… signs receipts AND owns the treasury; 48,000 paid by cheque; attacker 3x REJECTED; completeness 1/1. Laptop data/ = that run (older runs in data/archive/); page 22/22 green incl. TDX panel + "treasury owned by this same key". Not yet published to demo3 (`npm run publish:web`, cyrus's host).
 - Gotcha: after T11 amounts are x10,000, so Circle USDC is not enough: run `npm run setup:test-usdc -- --write-env` before any devnet run (laptop and VM). The TDX run in laptop data/ predates T11 (old 4.80 amounts).
 
 ## T1 M1 receipts + MockSigner + harness — claude — done

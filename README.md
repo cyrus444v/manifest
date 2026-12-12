@@ -72,7 +72,7 @@ Devnet setup (once): `npm run setup:devnet` creates the fee-payer and treasury k
 | Receipts: canonical JSON → sha256 → Ed25519, hash-chained | ✅ real |
 | Solana devnet: memo anchor for every decision, USDC transfer + memo in one tx | ✅ real, verified on-chain |
 | Verification page (hash, signature, chain link, memo + USDC transfer from devnet RPC) | ✅ real, fully client-side |
-| Receipt signing key | ⚠️ **MOCK ATTESTATION**: local Ed25519 key, shown with a red badge on every surface |
+| Receipt signing key | ✅ on the TDX VM (`SIGNER=tdx`): generated in memory, bound to the hardware quote via `REPORT_DATA`; with `ONE_KEY=1` the same key owns the treasury and pays fees. ⚠️ On a laptop it falls back to **MOCK ATTESTATION** (red badge). Full run: `sudo -E env PATH=$PATH SIGNER=tdx CHAIN=devnet PAY_MODE=cheque ONE_KEY=1 npx tsx src/run.ts scene1 scene2 scene3 scene4` |
 | Intel TDX VM + hardware quote binding our key (`REPORT_DATA matches: YES`) | ✅ real (GCP `c3-standard-4`, `scripts/vm-setup.sh`, `src/attest-cli.ts`) |
 | `issue_tdx_challenge` on the devnet verifier `EKfHCTnsbRQfURsdmzkmuoxUx7DVt8WsQ5X7t49ZZZh` | ✅ real, succeeds |
 | Key registration (`verify_tdx_qe_report` + `verify_tdx_quote` → `AttestedSignerAccount`) | ❌ not yet: `register()` is unimplemented and the devnet `BackendPolicy` for TDX (source 5, PDA `2bo7bPrmegUuxdK9wXzWdeD8yLR721nBVHfGe2xYmVaN`) does not exist, so admission fails closed. AMD (source 1) holds only a placeholder measurement. Needs the registry authority. |

@@ -87,7 +87,8 @@ npx tsx scripts/completeness.ts                        # every outgoing treasury
 - `DevnetChain.issueCheque()` signs ONE tx (ATA-idempotent + USDC `transferChecked` + receipt memo) against a recent blockhash; `submitCheque()` is the agent's side: broadcast bytes, no key. The receipt's `payment_tx` is the cheque's tx id, known before submission.
 - Verified on devnet: redirect and amount change -> `signature verification failure`; replay -> `already processed`; after ~60 s -> `blockhash not found` (expired). Attacker USDC stays 0.
 - Completeness check flagged a real gap: a manual 10 USDC operator transfer (funding the TDX VM) has no receipt. That is the point: with one attested key as treasury owner, such a transfer could not exist.
-- Not yet: one key. The cheque is signed by the fee-payer + treasury keys held by the harness process; the TDX-attested receipt key (T10) is a separate key. Next step: make the attested key the treasury owner and fee payer. In replay mode the cheque submission is done by the pipeline on the agent's behalf (the `submit_payment` tool for a live model is not wired yet).
+- One key (`ONE_KEY=1`), verified on the TDX VM: the receipt key born in TDX memory (`yHZPZ2rUTrrz11JJHRa5uYyWBVwxAXHjgC74GVhCLgQ`) is also the treasury owner and fee payer. The operator funds it once (0.05 SOL + test USDC); after that the only key that can move the funds exists inside the attested VM and only signs harness-approved cheques carrying a receipt memo. Completeness: 1/1 outgoing transfers have a receipt. The key dies with the process, so funds left in it are stranded by design (demo amounts only); production needs key sealing or a sweep-back rule.
+- Still open: in replay mode the cheque submission is done by the pipeline on the agent's behalf (the `submit_payment` tool for a live model is not wired yet).
 
 ## 8. Original implementation plan
 
