@@ -54,6 +54,9 @@ owns: src/solana/chain.ts, src/pipeline.ts (cheque branch only), scripts/attacke
 owns: src/solana/chain.ts (issueCheque/submitCheque), src/agent/tools.ts (submit_payment), scripts/attacker.ts, fixtures (scene2b)
 spec: docs/INNOVATION-cheques-not-keys.md §7
 
+## T12 page redesign (zenteq visual language + living-chain canvas) — cyrus — in-progress
+owns: web/ only. Verification logic unchanged; only markup/CSS/canvas.
+
 ## T11 realistic amounts (x10,000) + own devnet test-USDC mint — cyrus — done
 needs: src/agent/tools.ts (one example string 4.80 -> 48000.00)
 owns: fixtures/ (amounts only), test/ (amounts only), scripts/setup-test-usdc.ts, package.json "setup:test-usdc" script, README.md + scripts/demo.ts (amount text only), web/
