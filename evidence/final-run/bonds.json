@@ -1,0 +1,39 @@
+{
+  "mint": "CxwVKaXEqukofHEK2g9DizrXYsmGQyGq5yfFqQNCcwzu",
+  "carriers": {
+    "CAR-NORTHLINE": {
+      "name": "Northline Haulage",
+      "account": "9Xe7Neuy5tGZz6Ppmbeda8cGpLeVeuigp62i8BW4BJ4H",
+      "owner": "EhrhJSQxMbGE69C1whs6F2nH2uAY9FjTuBk6TQBJjfFs",
+      "amount_usdc": "49500.00",
+      "deposit_tx": "rRnz51DkNQatcYCvt4uQQkt9Kj37K9gUeUAV27LVGciLRmP6pfcbDC1FArZkBaSdLpUJXDTK5jeNTxXMjMGWVxi",
+      "history": [
+        {
+          "kind": "deposit",
+          "amount_usdc": "50000.00",
+          "tx": "rRnz51DkNQatcYCvt4uQQkt9Kj37K9gUeUAV27LVGciLRmP6pfcbDC1FArZkBaSdLpUJXDTK5jeNTxXMjMGWVxi"
+        },
+        {
+          "kind": "slash",
+          "amount_usdc": "500.00",
+          "evidence": "37fb8738e5d181cc5cd30a9f507890763c1c9b577766a440fa81bb042670d641",
+          "tx": "5ik7DzTGURNKKyQrPCgrP9XjaLHCrAPYd2RsxedRfi8VWeS3UrNMmPZ34bbwmLekcSJiED9vK6gh7jrQnGAWY6Se"
+        }
+      ]
+    },
+    "CAR-KESTREL": {
+      "name": "Kestrel Freight",
+      "account": "DTArLbYaLFtmzae3hUhCoCUTwnnXnz6YZwDckHLx96ss",
+      "owner": "AQGAs9qSQAgeWCq2AxUfLtAwnq1yCCMm3ysfRegu5nzZ",
+      "amount_usdc": "50000.00",
+      "deposit_tx": "dWcVeAoh87P333etnHUPmAzSjG1Wvvnth45sByA9pJgzYphfZg7qwPzMNUn7y6kzWG7faCmBVqdinfQVzGZ4f3h",
+      "history": [
+        {
+          "kind": "deposit",
+          "amount_usdc": "50000.00",
+          "tx": "dWcVeAoh87P333etnHUPmAzSjG1Wvvnth45sByA9pJgzYphfZg7qwPzMNUn7y6kzWG7faCmBVqdinfQVzGZ4f3h"
+        }
+      ]
+    }
+  }
+}

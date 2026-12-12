@@ -1,0 +1,21 @@
+{
+  "verified": true,
+  "tcb_status": "UpToDate",
+  "advisory_ids": [],
+  "fmspc": "00806F050000",
+  "pck_chain_ok": true,
+  "quote_signature_ok": true,
+  "qe_report_ok": true,
+  "tamper_test_rejected": true,
+  "mrtd": "8fd75eca6224a7adfb22d3c65d41cd0e8ba0e5d9a67d97f084fafa9aa2c1eff61829137cfd58e7e3cdaa7602c58912c5",
+  "report_data": "e0ee7c8d7c718ebefef0734879e9fdc324dc6ee6e716d27670e6a81d286374c5b1512922d705fba7710de5082565683c309e15ae975391d2b719953b3cb22df5",
+  "mrtd_matches_attestation": true,
+  "report_data_matches_attestation": true,
+  "signer_pubkey": "7sKw91U1BwtWUgSkJKD3LYCegPyJimV5hhhYUkCNTTWP",
+  "signer_bound_in_verified_quote": true,
+  "collateral_source": "Intel PCS https://api.trustedservices.intel.com",
+  "tcb_info_issue_date": "2026-12-12T16:29:34Z",
+  "tcb_info_next_update": "2027-01-11T16:29:34Z",
+  "tool": "@phala/dcap-qvl 0.7.5 (github.com/Phala-Network/dcap-qvl)",
+  "verified_at": "2026-12-12T16:49:08.695Z"
+}

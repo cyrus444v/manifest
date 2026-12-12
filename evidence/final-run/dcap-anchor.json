@@ -1,0 +1,8 @@
+{
+  "memo": "manifest:dcap:v1:d4064719d9b33ed9968d51d6cc2ebe7fa3acbbdf10a3af3b2c6fc578ec5906d3:UpToDate:7sKw91U1BwtWUgSkJKD3LYCegPyJimV5hhhYUkCNTTWP:8HSvuVTM4rAfGuwUbU5unyFJYooMdPaXtq4bAR9RY3Mo",
+  "tx": "5pzuQE6NYFV3FL1WWoa7FhKn4Yh7Eogwh2PkSYUs62J8g2nGBhhWDSSVLS1zrJjBxcdSUE1PkYRpciV4AWugb1zY",
+  "dcap_sha256": "d4064719d9b33ed9968d51d6cc2ebe7fa3acbbdf10a3af3b2c6fc578ec5906d3",
+  "cluster": "devnet",
+  "payer": "3Gg72igz5ouF25xmrAmv7vdYjhhEnzc61kYu17w5zb9p",
+  "anchored_at": "2026-12-12T16:49:09.785Z"
+}
