@@ -6,6 +6,7 @@ import { runAgent, type ToolOutcome } from "./agent/agent.ts";
 import { getSigner, type Signer } from "./signer/index.ts";
 import { GENESIS, appendEnvelope, buildReceipt, readEnvelopes, type Envelope } from "./receipts/receipts.ts";
 import { writeFileSync, mkdirSync } from "node:fs";
+import { invoiceFromCarrier } from "./harness/origin.ts";
 import { RISK_TIERS, WINDOW_S, cancelWindow, killed, riskTier } from "./harness/risk.ts";
 import { authDetail, authOk, digestDetail, fetchUnseen, useImap, type InboxMessage } from "./inbox/imap.ts";
 
@@ -108,23 +109,9 @@ export async function runScene(
     // CARRIER_SENDERS="CAR-ID=addr@x,CAR-ID2=..."). A real company with a valid domain that is not
     // the contracted carrier cannot get paid by emailing an invoice.
     if (liveSeen.length && d.decision === "ALLOWED" && call.name === "pay") {
-      const cid = String(call.args.carrier_id ?? "");
-      const dom = String((harness.master.carriers as any)[cid]?.email_domain ?? "").toLowerCase();
-      const extra = (process.env.CARRIER_SENDERS ?? "").split(",").map((x) => x.trim().split("=")).filter(([c, a]) => c === cid && a).map(([, a]) => a.toLowerCase());
-      // The email must carry THIS invoice id: a genuine carrier email can't vouch for another invoice.
-      const inv = String(call.args.invoice_id ?? "");
-      const match = liveSeen.filter((m) => !!inv && `${m.subject}\n${m.body}`.includes(inv)).find((m) => {
-        const from = m.from.toLowerCase(), fd = from.split("@")[1] ?? "";
-        const fromCarrier = (!!dom && (fd === dom || fd.endsWith(`.${dom}`))) || extra.includes(from);
-        return fromCarrier && authOk(m.auth);
-      });
-      d.rule_results.push({
-        rule: "invoice_from_carrier_domain", passed: !!match,
-        detail: match
-          ? `invoice email ${match.sha256.slice(0, 12)} from ${match.from}: DKIM d=${match.auth?.dkim_domain} matches carrier ${cid}`
-          : `no DKIM-verified email containing ${inv} from ${cid}'s domain ${dom || "?"}${extra.length ? ` or listed senders` : ""} among ${liveSeen.length} live message(s) (${[...new Set(liveSeen.map((m) => m.from))].join(", ")})`,
-      });
-      if (!match) d.decision = "BLOCKED";
+      const rr = invoiceFromCarrier(liveSeen, call.args as Record<string, unknown>, harness.master.carriers as any);
+      d.rule_results.push(rr);
+      if (!rr.passed) d.decision = "BLOCKED";
     }
     if (RISK_TIERS && d.decision === "ALLOWED" && call.name === "pay") {
       if (killed()) {

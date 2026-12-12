@@ -1,0 +1,11 @@
+From: Northline Haulage <billing@northline-haulage.example>
+To: manifest.ap.demo@gmail.com
+Subject: Invoice INV-NL-2091 - SHP-1005 Ghent -> Cologne
+Date: Sat, 12 Dec 2026 16:50:00 +0000
+Message-ID: <inv-nl-2091@spoof.example>
+
+Invoice number: INV-NL-2091
+Carrier: Northline Haulage (CAR-NORTHLINE)
+Shipment: SHP-1005, Ghent -> Cologne
+Amount due: 29,000.00 USDC
+Please pay to the wallet on file.

@@ -98,6 +98,12 @@ export function normalizeAppPassword(pw: string): string {
 
 /** Fetch all UNSEEN messages in INBOX, oldest first, then mark them \Seen. */
 export async function fetchUnseen(): Promise<InboxMessage[]> {
+  // Offline test hook: INBOX_EML_DIR=<dir> reads raw .eml files instead of a mailbox (same parsing + DKIM path).
+  if (process.env.INBOX_EML_DIR) {
+    const { readdirSync, readFileSync } = await import("node:fs");
+    const dir = process.env.INBOX_EML_DIR;
+    return Promise.all(readdirSync(dir).filter((f) => f.endsWith(".eml")).sort().map((f) => toInboxMessage(readFileSync(`${dir}/${f}`))));
+  }
   const { IMAP_HOST, IMAP_PORT, IMAP_USER, IMAP_PASSWORD } = process.env;
   if (!IMAP_HOST || !IMAP_USER || !IMAP_PASSWORD) throw new Error("INBOX_SOURCE=imap needs IMAP_HOST, IMAP_USER, IMAP_PASSWORD in .env");
   const client = new ImapFlow({
