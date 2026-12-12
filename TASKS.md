@@ -5,6 +5,7 @@
 - T9 checks: `npm test` (11 pass), `npm run typecheck`, and replay scenes 1-4 plus `npm run verify` pass. Scene1 pay ALLOWED; scene2 pay BLOCKED; scene3 pay BLOCKED/HELD/BLOCKED/BLOCKED; scene4 pay BLOCKED.
 - Run offline: `rm -rf data && for s in scene1 scene2 scene3 scene4; do AGENT=replay CHAIN=off npm run agent -- "$s"; done && npm run verify`.
 - Done T11 (cyrus): all amounts x10,000 (scene1 48,000 USDC ALLOWED, FTL 245,000 HELD > 100,000 threshold; outcomes unchanged). Devnet: Circle faucet can't fund this, so BEFORE the next devnet run: `npm run setup:test-usdc -- --write-env` (own 6-decimal test-USDC mint, 5,000,000 to treasury, sets USDC_MINT). Tested end-to-end on a local validator: 48,000 test USDC paid, page Verify green.
+- Done T14 (cyrus): "00 How it works" flow diagram with live devnet dots (CC verifier PDA, Manifest program/vault pending until T13 config, memo anchors) + "Replay the run" (1x/3x, jump to blocked). T13 wiring: see T14 below.
 - Done T12 (cyrus): page redesigned (dark, zenteq style, canvas "living chain" hero: node per receipt, red flicker + break on failed checks, hover links node and row). Fonts from Google Fonts; prefers-reduced-motion gives a static frame.
 - Done T8 (cyrus): page live at https://demo3.ai-vance.de, now with x10,000 replay data scenes 1-4. After the final devnet run: `npm run publish:web` (needs SSH to host), then click Verify on a pay row. Rollback/details under T8.
 - T3 web: `npm run web`; real devnet on-chain checks were clicked (8/8 green, including the 4.80 USDC transfer); tampering a receipt caused a red banner.
@@ -55,9 +56,10 @@ owns: src/solana/chain.ts, src/pipeline.ts (cheque branch only), scripts/attacke
 owns: src/solana/chain.ts (issueCheque/submitCheque), src/agent/tools.ts (submit_payment), scripts/attacker.ts, fixtures (scene2b)
 spec: docs/INNOVATION-cheques-not-keys.md §7
 
-## T14 flow diagram + Solana layer — cyrus — in-progress
+## T14 flow diagram + Solana layer — cyrus — done
 owns: web/ only. needs: scripts/publish-web.mjs (mine, T8) to also ship optional data/program.json + generated flow.json (pay mode).
 - "00 How it works" SVG + "Replay the run" animation; verification logic untouched, only additions.
+- T13 hook (for codex): set VITE_MANIFEST_PROGRAM_ID or write data/program.json {program_id, state_account, last_receipt_hash_offset (default 8 = after Anchor discriminator), vault}. Page then reads the program, compares the 32-byte chain head with the last receipt hash (red on mismatch or broken local chain) and shows the vault balance. Then `npm run publish:web`.
 
 ## T12 page redesign (zenteq visual language + living-chain canvas) — cyrus — done
 owns: web/ only. Verification logic unchanged; only markup/CSS/canvas (web/chainviz.ts). Tested at 1280px; tamper shows red "CHAIN BROKEN" in the canvas, red HUD, red banner.
