@@ -77,10 +77,11 @@ const STEPS: Step[] = [
   { id: "agent", kicker: "04 · model", title: "AI agent", body: "Proposes tool calls only. It never holds the signer key.", explain: "The agent only proposes tool calls. It never holds the keys.", goto: "ledger", cls: "" },
   { id: "master", kicker: "side · input", title: "Master data", body: "Carriers, wallets and contracts. Fed into the harness. The model cannot rewrite them.", explain: "Master data — carriers, wallets, contracts — is an input to the harness.", goto: "ledger", cls: "side" },
   { id: "harness", kicker: "05 · decide", title: "Harness rules", body: "Ten deterministic rules. No model in the decision. Price band is amount_within_tolerance, ±2%. Dashed chips are the live-inbox checks: email_auth, and invoice_from_carrier_domain. They are not in this scripted file.", explain: "The harness allows or blocks with tool_allowlist, wallet_matches_master_data, surcharges_in_contract, amount_within_tolerance (±2%), no_duplicate_payment, and the other fixed rules. A live inbox can also record email_auth and block a pay with invoice_from_carrier_domain. This published run replayed scripted calls.", goto: "ledger", cls: "" },
-  { id: "allowed", kicker: "06 · pass", title: "ALLOWED", body: "Every rule passed. A payment may be sent.", explain: "ALLOWED means every harness rule passed.", goto: "ledger", cls: "path-ok" },
-  { id: "blocked", kicker: "06 · stop", title: "BLOCKED", body: "A rule failed. Nothing is paid.", explain: "BLOCKED means a harness rule failed. Nothing is paid.", goto: "ledger", cls: "path-bad" },
-  { id: "usdc", kicker: "from ALLOWED", title: "USDC on devnet", body: "Only an allowed pay moves USDC. A blocked call pays nothing.", explain: "USDC moves on Solana devnet only for an ALLOWED payment.", goto: "verify", cls: "path-ok" },
-  { id: "receipt", kicker: "07 · sign", title: "Signed receipt", body: "The attestation panel below says whether this key is hardware-backed.", explain: "Each decision is a signed receipt. On the published run the key was generated inside an Intel TDX VM and bound in the quote REPORT_DATA. On-chain registration is pending.", goto: "verify", cls: "" },
+  { id: "allowed", kicker: "06 · pass", title: "ALLOWED", body: "Every rule passed. The receipt is signed before anything is sent.", explain: "ALLOWED means every harness rule passed inside the VM. The receipt is signed before any devnet transaction.", goto: "ledger", cls: "path-ok" },
+  { id: "blocked", kicker: "06 · stop", title: "BLOCKED", body: "A rule failed. The receipt is still signed. Nothing is paid.", explain: "BLOCKED means a harness rule failed inside the VM. The receipt is still signed. Nothing is paid.", goto: "ledger", cls: "path-bad" },
+  { id: "receipt", kicker: "07 · sign", title: "Signed receipt", body: "The attestation panel below says whether this key is hardware-backed.", explain: "Each decision is signed inside the VM before any devnet transaction. On the published run the key was generated inside an Intel TDX VM and bound in the quote REPORT_DATA. On-chain registration is pending.", goto: "verify", cls: "" },
+  { id: "usdc", kicker: "from ALLOWED", title: "USDC transfer + receipt memo (one tx) on Solana devnet", body: "After the signature. Only an ALLOWED pay. The transfer and the memo are the same transaction.", explain: "The receipt is signed inside the VM first. An ALLOWED pay is then one Solana devnet transaction: the USDC transfer and the memo manifest:v1:<hash>:<sig>.", goto: "verify", cls: "path-ok" },
+  { id: "anchored", kicker: "from BLOCKED", title: "Receipt memo anchored on devnet. Nothing paid.", body: "After the signature. A BLOCKED decision anchors the memo only. No USDC moves.", explain: "The receipt is signed inside the VM first. A BLOCKED decision then anchors only its memo on Solana devnet. Nothing is paid.", goto: "verify", cls: "path-bad" },
   { id: "chain", kicker: "08 · chain", title: "Hash-chained receipts.jsonl", body: "Each hash covers this receipt and the previous hash.", explain: "Receipts are hash-chained in receipts.jsonl. Change one byte and the next link fails.", goto: "how", cls: "" },
   { id: "solana", kicker: "09 · anchor", title: "Solana devnet", body: "Memo manifest:v1:<hash>:<sig> on the anchor transaction.", explain: "The anchor transaction's memo is manifest:v1:<hash>:<sig> on Solana devnet.", goto: "verify", cls: "" },
   { id: "page", kicker: "10 · here", title: "This verifier page", body: "Recomputes the signature, the chain and the devnet transaction in your browser.", explain: "This page recomputes signatures, the chain and the devnet transaction. It does not ask you to trust the server.", goto: "verify", cls: "" },
@@ -133,7 +134,7 @@ export function initFlow(root: HTMLElement, ctx: FlowCtx) {
       <div class="varrow vm-in" aria-hidden="true"><span>into the VM</span></div>
       <div class="vm" id="flow-vm">
         <p class="vm-k" id="flow-vm-k">Inside the Intel TDX VM</p>
-        <p class="vm-note" id="flow-vm-note">The harness decides here. The signing key is generated in this VM, kept in memory, and bound into the hardware quote. An allowed payment still settles on Solana devnet. On-chain registration of the key is pending.</p>
+        <p class="vm-note" id="flow-vm-note">The harness decides here. The signing key is generated in this VM, kept in memory, and bound into the hardware quote. On-chain registration of the key is pending.</p>
         <button type="button" class="fnode" data-step="harness" data-goto="ledger" style="--i:5">
           <span class="fnode-k">${esc(STEP_BY_ID.harness.kicker)}</span>
           <span class="fnode-t">${esc(STEP_BY_ID.harness.title)}</span>
@@ -143,8 +144,7 @@ export function initFlow(root: HTMLElement, ctx: FlowCtx) {
         <div class="vsplit">
           <div class="vbranch ok">
             ${down()}
-            ${node("allowed", 6)}${down()}
-            ${node("usdc", 8)}
+            ${node("allowed", 6)}
           </div>
           <div class="vbranch bad">
             ${down("stop")}
@@ -156,6 +156,11 @@ export function initFlow(root: HTMLElement, ctx: FlowCtx) {
         ${node("receipt", 9)}
       </div>
       ${down()}
+      <div class="vsplit">
+        <div class="vbranch ok">${node("usdc", 8)}</div>
+        <div class="vbranch bad">${node("anchored", 14)}</div>
+      </div>
+      ${down()}
       <p class="vlabel">This published run, in chain order. Each hash is the one stored with that receipt.</p>
       <div id="flow-receipts"></div>
       ${down()}
@@ -165,7 +170,7 @@ export function initFlow(root: HTMLElement, ctx: FlowCtx) {
       ${node("recheck", 13)}
       <span id="flow-walker" hidden></span>
     </div>
-    <p class="flow-legend">Read top to bottom. The frame is the Intel TDX VM: the harness decides there, and the signing key stays in that VM. Green arrows follow an allowed decision. The red branch stops with no payment. Click a receipt to open it in the ledger. Dots in the devnet cards are live reads: green only when this browser sees it on-chain, grey means pending.</p>
+    <p class="flow-legend">Read top to bottom. The frame is the Intel TDX VM: the harness decides there, and the receipt is signed there. Outside the frame, an ALLOWED pay is one devnet transaction with the USDC transfer and the memo. A BLOCKED receipt is anchored and nothing is paid. Click a receipt to open it in the ledger. Dots in the devnet cards are live reads: green only when this browser sees it on-chain, grey means pending.</p>
     <p class="flow-explain" id="flow-explain" aria-live="polite">Hover any stage, or press Walk me through it. Right arrow moves to the next step.</p>
     <p class="flow-note">This published run replayed scripted agent calls. On-chain key registration (AttestedSignerAccount) is pending.</p>
     <p class="flow-note" id="flow-mode" hidden></p>
@@ -260,7 +265,7 @@ export function initFlow(root: HTMLElement, ctx: FlowCtx) {
         vmNote.textContent = "This file is not a hardware VM. The key was not generated in Intel TDX.";
       } else {
         vmK.textContent = "Inside the Intel TDX VM";
-        vmNote.textContent = "The harness decides here. The signing key is generated in this VM, kept in memory, and bound into the hardware quote. An allowed payment still settles on Solana devnet. On-chain registration of the key is pending.";
+        vmNote.textContent = "The harness decides here. The signing key is generated in this VM, kept in memory, and bound into the hardware quote. On-chain registration of the key is pending.";
       }
     }
     const receiptBody = $("#flow-receipt-body");
@@ -390,6 +395,7 @@ export function initFlow(root: HTMLElement, ctx: FlowCtx) {
       const focus = blocked ? "blocked" : r.decision === "ALLOWED" ? "allowed" : "harness";
       root.querySelector(`[data-step="${focus}"]`)?.classList.add(blocked ? "replay-bad" : "replay");
       if (r.decision === "ALLOWED") root.querySelector('[data-step="usdc"]')?.classList.add("replay");
+      else if (blocked) root.querySelector('[data-step="anchored"]')?.classList.add("replay-bad");
       const shown = root.querySelector<HTMLElement>(`[data-receipt="${i}"]`);
       shown?.classList.add(blocked ? "replay-bad" : "replay");
       shown?.scrollIntoView({ behavior: ctx.reducedMotion ? "auto" : "smooth", block: "center" });

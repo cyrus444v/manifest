@@ -1,7 +1,7 @@
 # TASKS.md — claim before coding (see AGENTS.md). Format: id · owner · status · owns
 
 ## HANDOFF (rewrite at end of every session)
-- Done ui/polish (grok): the first screen is the clickable receipt chain. The how-it-works flowchart keeps every real hash, and a frame marks the Intel TDX VM around the harness, the allow/block decision, and the signature. Published 17:33 London. Receipts unchanged, 22 lines, byte-identical. Backup: ~/hackathon/demo3-backup-173333. Vlad's T23 commits from main are merged: invoice_from_carrier_domain in src/harness/origin.ts, breach tests, INBOX_EML_DIR, and his SUBMISSION notes.
+- Done ui/polish (grok): the first screen is the clickable receipt chain. The how-it-works flowchart keeps every real hash. The Intel TDX frame covers the harness, the allow/block decision, and the signature. Below the frame, an ALLOWED pay is one devnet transaction (USDC transfer plus the receipt memo) and a BLOCKED receipt is anchored with nothing paid. Published 17:38 London. Receipts unchanged, 22 lines, byte-identical. Backup: ~/hackathon/demo3-backup-173755. Vlad's T23 commits from main are merged: invoice_from_carrier_domain in src/harness/origin.ts, breach tests, INBOX_EML_DIR, and his SUBMISSION notes.
 - The live page still serves that 22-receipt file. AttestedSignerAccount registration is pending. Program Bb8dBf17… cannot be reused. The sandbox branch claude/T23-sandbox-carrier stays separate.
 - Not done: a fresh final program + TDX run. This laptop has no SSH to the TDX VM. Do not sed declare_id into a commit. Do not publish over demo3 after 17:40 London unless that run is verified.
 - Gotcha: publish:web rsyncs with --delete. PROGRAM_REQUIRE_TDX=1 turns a mock fallback into an error. Register the TDX key before emitting receipts.
