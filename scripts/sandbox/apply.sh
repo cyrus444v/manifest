@@ -82,11 +82,15 @@ table inet manifest_sandbox {
   }
   chain agent {
     ct state established,related accept
+    ip daddr 127.0.0.53 udp dport 53 accept
+    ip daddr 127.0.0.53 tcp dport 53 accept
     ip daddr { $agent_ips } tcp dport 443 accept
     log prefix "manifest-agent-drop " counter drop
   }
   chain harness {
     ct state established,related accept
+    ip daddr 127.0.0.53 udp dport 53 accept
+    ip daddr 127.0.0.53 tcp dport 53 accept
     ip daddr { $rpc_ips } tcp dport 443 accept
     ip daddr { $imap_ips } tcp dport 993 accept
     ip daddr { $intel_ips } tcp dport 443 accept
