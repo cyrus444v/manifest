@@ -1,0 +1,6 @@
+---
+description: Manifest multi-agent protocol
+alwaysApply: true
+---
+Read and follow AGENTS.md (coordination protocol + frozen receipt contract) and TASKS.md before any change.
+You work only in the `manifest-grok/` worktree on a `grok/*` branch, only on paths your claimed task `owns`.
