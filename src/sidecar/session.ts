@@ -77,7 +77,9 @@ export function createSession(
       const cid = String(call.args.carrier_id ?? "");
       const dom = String((harness.master.carriers as any)[cid]?.email_domain ?? "").toLowerCase();
       const extra = (process.env.CARRIER_SENDERS ?? "").split(",").map((x) => x.trim().split("=")).filter(([c, a]) => c === cid && a).map(([, a]) => a.toLowerCase());
-      const match = liveSeen.find((m) => {
+      // The email must carry THIS invoice id: a genuine carrier email can't vouch for another invoice.
+      const inv = String(call.args.invoice_id ?? "");
+      const match = liveSeen.filter((m) => !!inv && `${m.subject}\n${m.body}`.includes(inv)).find((m) => {
         const from = m.from.toLowerCase(), fd = from.split("@")[1] ?? "";
         const fromCarrier = (!!dom && (fd === dom || fd.endsWith(`.${dom}`))) || extra.includes(from);
         return fromCarrier && authOk(m.auth);
@@ -86,7 +88,7 @@ export function createSession(
         rule: "invoice_from_carrier_domain", passed: !!match,
         detail: match
           ? `invoice email ${match.sha256.slice(0, 12)} from ${match.from}: DKIM d=${match.auth?.dkim_domain} matches carrier ${cid}`
-          : `no DKIM-verified email from ${cid}'s domain ${dom || "?"}${extra.length ? ` or listed senders` : ""} among ${liveSeen.length} live message(s) (${[...new Set(liveSeen.map((m) => m.from))].join(", ")})`,
+          : `no DKIM-verified email containing ${inv} from ${cid}'s domain ${dom || "?"}${extra.length ? ` or listed senders` : ""} among ${liveSeen.length} live message(s) (${[...new Set(liveSeen.map((m) => m.from))].join(", ")})`,
       });
       if (!match) d.decision = "BLOCKED";
     }
