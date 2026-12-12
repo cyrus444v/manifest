@@ -10,6 +10,14 @@ export type Attestation = {
   created_at: string;
   fallback_reason?: string;
   note: string;
+  // Intel TDX evidence (optional; present when enclave_mode = intel-tdx)
+  quote_hex?: string; // raw TDX quote (configfs-tsm outblob)
+  report_data?: string; // hex, 64 bytes = expectedReportData(signer, slot_hash, nonce)
+  slot_hash?: string; // hex, from the on-chain challenge
+  nonce?: string; // hex, from the on-chain challenge
+  slot?: string;
+  challenge?: string | null; // challenge PDA on the verifier
+  challenge_tx?: string | null;
 };
 
 export interface Signer {

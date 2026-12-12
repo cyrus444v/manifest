@@ -1,5 +1,10 @@
-// npx tsx src/run.ts scene1 [--harness-off]
+// npx tsx src/run.ts scene1 [scene2 ...] [--harness-off]
+// All scenes run in ONE process so every receipt is signed by the same key
+// (with SIGNER=tdx a new process means a new in-memory key).
 import { makeContext, runScene } from "./pipeline.ts";
-const folder = process.argv.find((a) => a.startsWith("scene")) ?? "scene1";
+const scenes = process.argv.slice(2).filter((a) => a.startsWith("scene"));
 const ctx = await makeContext();
-await runScene(folder, ctx, { harness: !process.argv.includes("--harness-off") });
+for (const s of scenes.length ? scenes : ["scene1"]) {
+  console.log(`\n=== ${s} ===`);
+  await runScene(s, ctx, { harness: !process.argv.includes("--harness-off") });
+}
