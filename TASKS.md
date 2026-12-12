@@ -1,12 +1,13 @@
 # TASKS.md — claim before coding (see AGENTS.md). Format: id · owner · status · owns
 
 ## HANDOFF (rewrite at end of every session)
-- Done T22 (grok): docs/SUBMISSION.md for the Superteam Earn form (150-word description, three track requirements, real vs simulated vs pending). README "Verify it yourself" has one line each for Verify hardware quote and Try to tamper. Placeholders, do not invent: final-run payment tx, T20 rejected-replay simulation, video link. No code changes.
-- Done T21 (cyrus): ledger "Try to tamper" is in-memory only. Not published yet; it ships with the final run. T19 in-browser DCAP is on main (c4a9ae6).
-- Next is the fresh final program + TDX run. The deployed program Bb8dBf17ikGc8XNrS8kMXob56SBHUuNsEhzbrWrLMY9z already has this invoice and chain head, so it cannot be reused. VM: `git pull && npm ci`, funded ignored `.keys/fee-payer.json` and `.keys/treasury.json`, solana >=4.3, cargo build-sbf platform tools v1.57. New keypairs `.keys/manifest-final.json` and `.keys/manifest-final-buffer.json`; `sed` the new id over Bb8dBf17… in programs/manifest/src/lib.rs (never commit that edit); `npx tsx scripts/deploy-program.ts`.
-- Shell A, keep it running (the TDX key exists only in that process): archive data/receipts.jsonl, then `sudo -E env PATH="$PATH" SIGNER=tdx CHAIN=program PROGRAM_REQUIRE_TDX=1 PROGRAM_KEY_WAIT_MS=600000 PAY_MODE=direct AGENT=live INBOX_SOURCE=imap PAYER_KEYPAIR=.keys/fee-payer.json FEE_PAYER_KEYPAIR=.keys/fee-payer.json MANIFEST_PROGRAM_ID="$MANIFEST_PROGRAM_ID" npx tsx src/run.ts scene1 scene2 scene3 scene4 live`.
-- Shell B: `FEE_PAYER_KEYPAIR=.keys/fee-payer.json MANIFEST_PROGRAM_ID=<same> npx tsx scripts/deploy-program.ts --set-harness-key <printed TDX pubkey>`. Then `npm run verify && node scripts/verify-dcap.mjs && node scripts/anchor-dcap.mjs`. Publish the matching receipts, attestation, scenes, program, dcap, dcap-collateral and dcap-anchor files with `npm run publish:web`.
-- Gotcha: `PROGRAM_REQUIRE_TDX=1` turns a mock fallback into an error. Do not emit receipts before shell B registers the TDX key. This run is PAY_MODE=direct; CHAIN=devnet remains the fallback. `npm test && npm run typecheck` after any VM source edit. Laptop data/dcap.json is from the existing quote, not the final program run.
+- Done T23 (grok, branch grok/T23-sandbox, not merged): HARNESS_MODE=split. Sidecar holds signer, chain, IMAP, master data, rules, receipts. Agent env is ANTHROPIC_API_KEY, ANTHROPIC_MODEL, MANIFEST_SOCKET. src/run.ts ignores the flag. Replay of scene1, scene2, scene2_compromised, scene3, scene4 matches single-process decisions (CHAIN=off, mock). Sandbox scripts are not applied.
+- VM, as root, after the final single-process run: `cd /path/to/manifest && scripts/sandbox/apply.sh && set -a && . /var/lib/manifest-harness/env && . /var/lib/manifest-agent/env && set +a && MANIFEST_DROP_PRIVS=1 MANIFEST_SOCKET_GROUP=manifest-ipc MANIFEST_AGENT_UID=$(id -u manifest-agent) HARNESS_MODE=split SIGNER=tdx CHAIN=program PROGRAM_REQUIRE_TDX=1 AGENT=live INBOX_SOURCE=imap PAY_MODE=direct npm run split -- scene1 scene2 scene3 scene4 live && scripts/sandbox/prove.sh`. Revert with `scripts/sandbox/revert.sh`.
+- Done T22 (grok): docs/SUBMISSION.md. Placeholders, do not invent: final-run payment tx, T20 rejected-replay simulation, video link. T21 tamper demo is in-memory and unpublished. T19 DCAP is on main (c4a9ae6).
+- Next is the fresh final program + TDX run via src/run.ts. Program Bb8dBf17ikGc8XNrS8kMXob56SBHUuNsEhzbrWrLMY9z cannot be reused. VM: `git pull && npm ci`, funded `.keys/fee-payer.json` and `.keys/treasury.json`. New keypairs `.keys/manifest-final.json` and `.keys/manifest-final-buffer.json`; sed the new id over Bb8dBf17… in programs/manifest/src/lib.rs (never commit that edit); `npx tsx scripts/deploy-program.ts`.
+- Shell A, keep it running: archive data/receipts.jsonl, then `sudo -E env PATH="$PATH" SIGNER=tdx CHAIN=program PROGRAM_REQUIRE_TDX=1 PROGRAM_KEY_WAIT_MS=600000 PAY_MODE=direct AGENT=live INBOX_SOURCE=imap PAYER_KEYPAIR=.keys/fee-payer.json FEE_PAYER_KEYPAIR=.keys/fee-payer.json MANIFEST_PROGRAM_ID="$MANIFEST_PROGRAM_ID" npx tsx src/run.ts scene1 scene2 scene3 scene4 live`.
+- Shell B: `FEE_PAYER_KEYPAIR=.keys/fee-payer.json MANIFEST_PROGRAM_ID=<same> npx tsx scripts/deploy-program.ts --set-harness-key <printed TDX pubkey>`. Then `npm run verify && node scripts/verify-dcap.mjs && node scripts/anchor-dcap.mjs`. Publish the matching files with `npm run publish:web`.
+- Gotcha: PROGRAM_REQUIRE_TDX=1 refuses a mock fallback. Do not emit receipts before shell B registers the TDX key. This run is PAY_MODE=direct; CHAIN=devnet remains the fallback. Laptop data/dcap.json is the existing quote, not the final program run.
 
 ## T1 M1 receipts + MockSigner + harness — claude — done
 ## T2 M2 devnet memo anchor + USDC pay + scripts/setup-devnet.ts — claude — done (verified on devnet)
@@ -52,6 +53,12 @@ spec: docs/INNOVATION-cheques-not-keys.md §7
 ## T17 hardware quote check — cyrus — done
 owns: web/ only. needs: scripts/publish-web.mjs (mine, T8) to ship optional data/dcap.json + data/dcap-collateral.json
 spec: attestation panel button "Verify hardware quote »" (web/quote.ts), client-side: (1) REPORT_DATA recomputed from signer/slot_hash/nonce == attestation.report_data, (2) REPORT_DATA + MRTD from quote bytes (v4/v5 offsets) match, (3) challenge tx on devnet calls the verifier program, (4) data/dcap.json Intel DCAP result shown + mrtd/report_data cross-checked, else grey "Intel signature check: pending". Never fake green.
+
+## T23 sandbox + harness/agent process split — grok — done
+owns: src/sidecar/, src/agent/ (process entry only), scripts/sandbox/, docs/SANDBOX.md, test/sidecar*, TASKS.md
+needs: package.json ("split" script), src/pipeline.ts (shared decider; src/run.ts untouched)
+spec: HARNESS_MODE=split only. Sidecar holds signer, chain, IMAP, master data, rules, receipts, Solana. Agent process has only the Anthropic key, model name, and socket path. VM sandbox scripts are applied by a human later.
+- Done on grok/T23-sandbox (not merged): unix socket, one op {name,args}->{content,is_error}. npm run split. Replay parity for five scenes (CHAIN=off, mock) and a local env isolation test. MANIFEST_DROP_PRIVS=1 drops to manifest-harness after the quote. scripts/sandbox/{apply,revert,prove}.sh and docs/SANDBOX.md. Not executed on the VM.
 
 ## T22 submission pack — grok — done
 owns: docs/SUBMISSION.md, README.md (top "Verify it yourself" section only)
