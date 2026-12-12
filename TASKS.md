@@ -1,6 +1,7 @@
 # TASKS.md — claim before coding (see AGENTS.md). Format: id · owner · status · owns
 
 ## HANDOFF (rewrite at end of every session)
+- T8 (cyrus, in progress): `npm run publish:web -- --build-only` builds web/dist snapshot (only the 2 data files, secret scan). NOT deployed: demo3.ai-vance.de already serves another app ("dealt", Hetzner nginx 46.224.24.118); waiting for cyrus to pick target.
 - done T3 (cyrus): `npm run web` -> http://localhost:5173. Counters ALLOWED/BLOCKED/HELD + "N/N intact"; mock badge; pay rows: amount, carrier, surcharges; BLOCKED/HELD: fired rule + detail. Offline checks (hash, sig + attested key, chain link vs prev row's stored AND recomputed hash) auto-run on load -> tamper = red hash, red next-row link, red banner.
 - "Verify" per row adds devnet memo/USDC check (VITE_RPC_URL) + attestation PDA check; rows without anchor_tx hide Explorer and show on-chain "skipped" (grey). On-chain path NOT yet clicked against a real devnet run: do that first.
 - tamper demo (offline data): `sed -i '' '4s/"amount_usdc":"4\.80","mint"/"amount_usdc":"9.80","mint"/' data/receipts.jsonl` then Reload. web typecheck: `npx tsc -p web/tsconfig.json`.
@@ -58,5 +59,6 @@ spec: docs/INNOVATION-cheques-not-keys.md §7
 owns: web/, scripts/publish-web.*, package.json "publish:web" script, TASKS.md
 - static snapshot of web/ + data/receipts.jsonl + data/attestation.json; devnet checks run live in the visitor's browser
 - `npm run publish:web` = rebuild from current data/ + deploy. Target: demo3.ai-vance.de is already used by another app ("dealt") -> hosting decision pending with cyrus
+- done: `npm run publish:web -- --build-only` -> web/dist (index.html, 1 js, receipts.jsonl, attestation.json); allowlist + .env/.keys scan. Deploy step = TODO once target is chosen.
 
 ## T5 M5 npm run demo + README + backup video — claude — todo
