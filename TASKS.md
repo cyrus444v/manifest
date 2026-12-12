@@ -1,13 +1,14 @@
 # TASKS.md — claim before coding (see AGENTS.md). Format: id · owner · status · owns
 
 ## HANDOFF (rewrite at end of every session)
-- last: claude-opus-5-5 — M1 done; M2 code done (src/solana/chain.ts, scripts/setup-devnet.ts), NOT yet run on devnet
-- blocked on user: fund fee payer 4rQEThtTg8GTMDUzv5wXMbwgoRZwFzteBxND9ygfTNGD (faucet.solana.com; RPC airdrop is 410)
-  and treasury EYgwacztaSFws2C9s3DcczHWzwYsaebdtAyi14WK6crq with USDC (faucet.circle.com, Solana Devnet). Then `npm run setup:devnet`.
-- then: `CHAIN=devnet npm run agent -- scene1` / `scene2` → check Explorer links
-- next free task for any agent: T3 web/ verification page (spec below, self-contained)
-- run: `npm i && npm test && npm run agent -- scene1 && npm run verify`
-- gotchas: AGENT=replay default (no Anthropic creds yet); USDC mint verified on-chain (decimals 6)
+- last: claude-opus-5-5 — merged Cyrus's skeleton (src/attestation.ts, attest-cli, vm-setup, docs/HANDOFF-vladimir.md) with M1/M2. Tests green.
+- built: harness (src/harness), Claude loop live/replay (src/agent), MockSigner + signed hash-chained receipts (src/signer, src/receipts),
+  devnet memo anchor + USDC pay+memo tx (src/solana), scripts/setup-devnet.ts. Cyrus: please build on these instead of src/harness.ts / src/solana.ts.
+- blocked on funding: fee payer 4rQEThtTg8GTMDUzv5wXMbwgoRZwFzteBxND9ygfTNGD (faucet.solana.com), treasury EYgwacztaSFws2C9s3DcczHWzwYsaebdtAyi14WK6crq (faucet.circle.com, Solana Devnet)
+- in progress (Vladimir): Intel TDX VM per docs/HANDOFF-vladimir.md
+- proposed (needs team OK): "Cheques, not keys": harness signs a payee+amount-bound, expiring tx inside the TEE; agent only submits it. One attested key = treasury owner = receipt signer. Completeness checker on web page.
+- next free task: T3 web/ verification page (spec below)
+- run: `npm i && npm test && npm run agent -- scene1 && npm run agent -- scene2 && npm run verify`; Cyrus's: `node src/attest-cli.ts --offline --mock`
 
 ## T1 M1 receipts + MockSigner + harness — claude — done
 ## T2 M2 devnet memo anchor + USDC pay + scripts/setup-devnet.ts — claude — code done, awaiting funding

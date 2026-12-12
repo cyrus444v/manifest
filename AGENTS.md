@@ -17,7 +17,8 @@ Priority: a working 5-minute live demo. Small, runnable steps.
 4. **End of session (mandatory, even if out of tokens soon):** commit everything, then rewrite the `HANDOFF` block
    (≤8 lines: done / next / gotchas / how to run). Next agent must be able to continue without re-reading code.
 5. **Frozen contracts** (below) change only with a TASKS.md note. Don't refactor code outside your task.
-6. Never commit or print secrets: keys in `.keys/` and `.env` (gitignored).
+6. All repo content (code, comments, docs, TASKS/HANDOFF, commits) in English only.
+7. Never commit or print secrets: keys in `.keys/` and `.env` (gitignored).
 
 ## Layout
 ```
