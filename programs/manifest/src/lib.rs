@@ -5,9 +5,10 @@ use anchor_lang::solana_program::{
 };
 use anchor_spl::token::{self, Mint, Token, TokenAccount, Transfer};
 use anchor_spl::associated_token::get_associated_token_address;
+use solana_sha256_hasher::hashv;
 use solana_instructions_sysvar::{load_current_index_checked, load_instruction_at_checked};
 
-declare_id!("GBXMus5xn5KBH4L73WoeCvXsyH7aFqB2UmpG55iut6uV");
+declare_id!("7MTsw8i4ha6DUFJ4BLvgPDtBHihRCjqm6fFhttMeo29G");
 
 const CONFIG_SEED: &[u8] = b"config";
 const VAULT_SEED: &[u8] = b"vault";
@@ -77,10 +78,20 @@ pub mod manifest {
     ) -> Result<()> {
         require!(decision <= 2, ManifestError::BadDecision);
         let config = &mut ctx.accounts.config;
+        let mut payment_bytes = Vec::new();
+        payment.serialize(&mut payment_bytes).map_err(|_| ManifestError::BadSignatureInstruction)?;
+        // v2: the harness signature covers every argument the program acts on, not only receipt_hash.
+        let signed_message: [u8; 32] = hashv(&[
+            b"manifest:prog:v2".as_slice(),
+            prev_hash.as_slice(),
+            receipt_hash.as_slice(),
+            [decision].as_slice(),
+            payment_bytes.as_slice(),
+        ]).to_bytes();
         verify_preceding_ed25519(
             &ctx.accounts.instructions.to_account_info(),
             &config.harness_pubkey,
-            &receipt_hash,
+            &signed_message,
         )?;
         require!(prev_hash == config.last_receipt_hash, ManifestError::BrokenChain);
 
@@ -163,7 +174,7 @@ fn read_u16(data: &[u8], offset: usize) -> Result<usize> {
     Ok(u16::from_le_bytes([bytes[0], bytes[1]]) as usize)
 }
 
-fn verify_preceding_ed25519(instructions: &AccountInfo, key: &Pubkey, hash: &[u8; 32]) -> Result<()> {
+fn verify_preceding_ed25519(instructions: &AccountInfo, key: &Pubkey, message: &[u8; 32]) -> Result<()> {
     require_keys_eq!(instructions.key(), instructions_sysvar::ID, ManifestError::BadSignatureInstruction);
     let index = load_current_index_checked(instructions)?;
     require!(index > 0, ManifestError::BadSignatureInstruction);
@@ -182,7 +193,7 @@ fn verify_preceding_ed25519(instructions: &AccountInfo, key: &Pubkey, hash: &[u8
     require!(message_size == 32, ManifestError::BadSignatureInstruction);
     require!(d.get(signature_offset..signature_offset + 64).is_some(), ManifestError::BadSignatureInstruction);
     require!(d.get(key_offset..key_offset + 32) == Some(key.as_ref()), ManifestError::WrongSigner);
-    require!(d.get(message_offset..message_offset + 32) == Some(hash.as_ref()), ManifestError::WrongMessage);
+    require!(d.get(message_offset..message_offset + 32) == Some(message.as_ref()), ManifestError::WrongMessage);
     Ok(())
 }
 
@@ -307,7 +318,7 @@ pub enum ManifestError {
     BadSignatureInstruction,
     #[msg("Ed25519 signer is not the configured harness key")]
     WrongSigner,
-    #[msg("Ed25519 message differs from the receipt hash")]
+    #[msg("Ed25519 message differs from the bound program arguments")]
     WrongMessage,
     #[msg("Receipt chain link does not match")]
     BrokenChain,

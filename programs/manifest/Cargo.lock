@@ -867,6 +867,7 @@ dependencies = [
  "anchor-lang",
  "anchor-spl",
  "solana-instructions-sysvar",
+ "solana-sha256-hasher",
 ]
 
 [[package]]

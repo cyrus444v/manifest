@@ -42,7 +42,7 @@ export async function makeContext(log = console.log) {
       throw new Error("PROGRAM_REQUIRE_TDX=1 refuses a mock signer");
     }
     const { ProgramChain } = await import("./solana/program.ts");
-    chain = await ProgramChain.fromEnv(signer.publicKey(), log);
+    chain = await ProgramChain.fromEnv(signer, log);
   }
   writeFileSync("data/attestation.json", JSON.stringify(signer.attestation, null, 2));
   return { signer, chain };

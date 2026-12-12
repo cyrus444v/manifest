@@ -40,8 +40,8 @@ if (rotateAt >= 0) {
   process.exit(0);
 }
 const feePath = feePayerPath();
-const programKeyPath = process.env.MANIFEST_PROGRAM_KEYPAIR ?? ".keys/manifest-program-t13.json";
-const bufferKeyPath = process.env.MANIFEST_BUFFER_KEYPAIR ?? ".keys/manifest-buffer-t13.json";
+const programKeyPath = process.env.MANIFEST_PROGRAM_KEYPAIR ?? ".keys/manifest-t20-program.json";
+const bufferKeyPath = process.env.MANIFEST_BUFFER_KEYPAIR ?? ".keys/manifest-t20-buffer.json";
 if (!existsSync(programKeyPath)) throw new Error(`Missing program keypair at ${programKeyPath}`);
 if (!existsSync(bufferKeyPath)) throw new Error(`Missing deployment buffer keypair at ${bufferKeyPath}`);
 const programKey = loadKeypair(programKeyPath);

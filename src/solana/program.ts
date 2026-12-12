@@ -1,4 +1,4 @@
-// Anchor program client. Every receipt transaction is Ed25519 verify -> record -> memo.
+// Anchor program client. Every receipt transaction is Ed25519 verify (v2 program message) -> record -> memo.
 import { createHash } from "node:crypto";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -11,9 +11,10 @@ import {
 import { getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { memoFor, type Envelope } from "../receipts/receipts.ts";
 import type { Chain } from "../pipeline.ts";
+import type { Signer } from "../signer/types.ts";
 import { loadKeypair, memoIx, RPC_URL, withRetry } from "./chain.ts";
 
-export const PROGRAM_ID = new PublicKey(process.env.MANIFEST_PROGRAM_ID ?? "GBXMus5xn5KBH4L73WoeCvXsyH7aFqB2UmpG55iut6uV");
+export const PROGRAM_ID = new PublicKey(process.env.MANIFEST_PROGRAM_ID ?? "7MTsw8i4ha6DUFJ4BLvgPDtBHihRCjqm6fFhttMeo29G");
 export const VERIFIER_PROGRAM_ID = new PublicKey("EKfHCTnsbRQfURsdmzkmuoxUx7DVt8WsQ5X7t49ZZZh");
 export const feePayerPath = () => process.env.FEE_PAYER_KEYPAIR ?? path.join(homedir(), ".config/solana/id.json");
 export const pda = (...seeds: (string | Buffer | Uint8Array)[]) => PublicKey.findProgramAddressSync(
@@ -72,18 +73,47 @@ export function upsertAgreementIx(authority: PublicKey, shipmentId: string, carr
   ]);
 }
 
+export const PROGRAM_MESSAGE_DOMAIN = "manifest:prog:v2";
+export const decisionByte = (e: Envelope) => e.receipt.decision === "ALLOWED" ? 0 : e.receipt.decision === "BLOCKED" ? 1 : 2;
+const isPaymentReceipt = (e: Envelope) => {
+  const p = e.receipt.payment;
+  if (e.receipt.decision === "ALLOWED" && e.receipt.tool === "pay" && !p) throw new Error("ALLOWED pay receipt lacks payment");
+  return e.receipt.decision === "ALLOWED" && e.receipt.tool === "pay" && !!p;
+};
+/** Borsh `Option<Payment>` exactly as `record_receipt` deserializes it. */
+export function paymentBorsh(e: Envelope) {
+  if (!isPaymentReceipt(e)) return Buffer.from([0]);
+  const p = e.receipt.payment!;
+  return Buffer.concat([
+    Buffer.from([1]), str(String(e.receipt.invoice_id)), str(String(e.receipt.args.shipment_id)),
+    str(String(e.receipt.carrier_id)), new PublicKey(p.recipient).toBuffer(), u64(BigInt(p.amount_base_units)),
+  ]);
+}
+/** v2 program message: sha256(domain || prev_hash || receipt_hash || decision || borsh(payment option)).
+ *  The program rebuilds it from its own arguments, so no unsigned argument can be swapped. */
+export function programMessage(e: Envelope): Buffer {
+  return createHash("sha256")
+    .update(PROGRAM_MESSAGE_DOMAIN)
+    .update(Buffer.from(e.receipt.prev_receipt_hash, "hex"))
+    .update(Buffer.from(e.hash, "hex"))
+    .update(Buffer.from([decisionByte(e)]))
+    .update(paymentBorsh(e))
+    .digest();
+}
+/** Ed25519 precompile ix: the harness signer signs the v2 program message (the receipt sig itself stays frozen). */
+export async function harnessSigIx(e: Envelope, signer: Pick<Signer, "publicKey" | "sign">) {
+  const message = programMessage(e);
+  return Ed25519Program.createInstructionWithPublicKey({
+    publicKey: signer.publicKey(), message, signature: await signer.sign(message),
+  });
+}
+
 export function recordIx(e: Envelope, payer: PublicKey, mint: PublicKey) {
   const p = e.receipt.payment;
-  const isPayment = e.receipt.decision === "ALLOWED" && e.receipt.tool === "pay" && !!p;
-  if (e.receipt.decision === "ALLOWED" && e.receipt.tool === "pay" && !p) throw new Error("ALLOWED pay receipt lacks payment");
-  const decision = e.receipt.decision === "ALLOWED" ? 0 : e.receipt.decision === "BLOCKED" ? 1 : 2;
-  const payment = isPayment ? Buffer.concat([
-    Buffer.from([1]), str(String(e.receipt.invoice_id)), str(String(e.receipt.args.shipment_id)),
-    str(String(e.receipt.carrier_id)), new PublicKey(p!.recipient).toBuffer(), u64(BigInt(p!.amount_base_units)),
-  ]) : Buffer.from([0]);
+  const isPayment = isPaymentReceipt(e);
   const recipient = isPayment ? new PublicKey(p!.recipient) : null;
   return ix("record_receipt", [
-    Buffer.from(e.hash, "hex"), Buffer.from(e.receipt.prev_receipt_hash, "hex"), Buffer.from([decision]), payment,
+    Buffer.from(e.hash, "hex"), Buffer.from(e.receipt.prev_receipt_hash, "hex"), Buffer.from([decisionByte(e)]), paymentBorsh(e),
   ], [
     key(configPda(), true), key(vaultPda(), true), key(vaultAuthorityPda()), key(payer, true, true),
     key(isPayment ? carrierPda(String(e.receipt.carrier_id)) : configPda()),
@@ -95,9 +125,10 @@ export function recordIx(e: Envelope, payer: PublicKey, mint: PublicKey) {
 }
 
 export class ProgramChain implements Chain {
-  constructor(readonly conn: Connection, readonly feePayer: Keypair, readonly mint: PublicKey) {}
+  constructor(readonly conn: Connection, readonly feePayer: Keypair, readonly mint: PublicKey, readonly signer: Pick<Signer, "publicKey" | "sign">) {}
 
-  static async fromEnv(harnessPubkey: Uint8Array, log = console.log) {
+  static async fromEnv(signer: Pick<Signer, "publicKey" | "sign">, log = console.log) {
+    const harnessPubkey = signer.publicKey();
     const conn = new Connection(RPC_URL, "confirmed");
     const feePayer = loadKeypair(feePayerPath());
     const mint = new PublicKey(process.env.USDC_MINT ?? "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU");
@@ -119,13 +150,12 @@ export class ProgramChain implements Chain {
     }
     writeProgramMetadata();
     log(`[chain] program ${PROGRAM_ID.toBase58()} devnet ${RPC_URL} vault=${vaultPda().toBase58()}`);
-    return new ProgramChain(conn, feePayer, mint);
+    return new ProgramChain(conn, feePayer, mint, signer);
   }
 
-  private send(e: Envelope) {
-    const ed = Ed25519Program.createInstructionWithPublicKey({
-      publicKey: bs58.decode(e.signer_pubkey), message: Buffer.from(e.hash, "hex"), signature: bs58.decode(e.sig),
-    });
+  private async send(e: Envelope) {
+    if (bs58.encode(this.signer.publicKey()) !== e.signer_pubkey) throw new Error("receipt signer differs from program harness signer");
+    const ed = await harnessSigIx(e, this.signer);
     const tx = new Transaction().add(ed, recordIx(e, this.feePayer.publicKey, this.mint), memoIx(memoFor(e)));
     return withRetry(() => sendAndConfirmTransaction(this.conn, tx, [this.feePayer], { commitment: "confirmed" }), "program receipt");
   }
