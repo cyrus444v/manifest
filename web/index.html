@@ -301,7 +301,7 @@
   <header class="bar">
     <div class="wrap">
       <div class="brand">Manifest <span>//</span> receipts</div>
-      <nav><a href="#how-it-works">00 How</a><a href="#verify">01 Verify</a><a href="#ledger">02 Ledger</a><a href="#how">03 Tamper</a><a href="#threat-model">Threat model</a></nav>
+      <nav><a href="#how-it-works">00 How</a><a href="#verify">01 Verify</a><a href="#ledger">02 Ledger</a><a href="#threat-model">Threat model</a><a href="#how">03 Tamper</a></nav>
       <button id="reload">Reload</button>
       <button id="verify-all" class="cta">Verify all</button>
     </div>
@@ -365,12 +365,6 @@
       </div>
     </section>
 
-    <section class="block reveal" id="how">
-      <p class="eyebrow">03 Tamper</p>
-      <h2>Change one byte, and the chain breaks.</h2>
-      <p class="dim" style="max-width:720px;font-size:15px">Each receipt's hash covers its content and the previous receipt's hash. Edit any receipt and its hash check fails, the next receipt's chain link fails, and the node in the chain above turns red and breaks.</p>
-    </section>
-
     <section class="block reveal" id="threat-model">
       <p class="eyebrow">Threat model</p>
       <h2>What if someone breaks in?</h2>
@@ -388,6 +382,12 @@
           <p>TDX doesn't protect against that. An attacker could sign with the key, but every payment without a matching receipt shows up on Solana right away. Next, the on-chain Manifest program will hold the funds and enforce the limits again on-chain: known wallets, amount caps and the 100k threshold. Even a stolen key can then do only what the program allows.</p>
         </article>
       </div>
+    </section>
+
+    <section class="block reveal" id="how">
+      <p class="eyebrow">03 Tamper</p>
+      <h2>Change one byte, and the chain breaks.</h2>
+      <p class="dim" style="max-width:720px;font-size:15px">Each receipt's hash covers its content and the previous receipt's hash. Edit any receipt and its hash check fails, the next receipt's chain link fails, and the node in the chain above turns red and breaks.</p>
     </section>
 
     <footer class="hud"><span>MANIFEST // VERIFIABLE AI AGENTS</span><span>HASH · ED25519 · SPL MEMO</span></footer>
