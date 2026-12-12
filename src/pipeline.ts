@@ -1,13 +1,11 @@
 // Wraps agent + harness: every model tool request -> harness decision ->
 // signed hash-chained receipt -> (devnet) memo anchor or USDC pay+memo tx.
 import "dotenv/config";
-import { Harness, firedRule, type ToolCall } from "./harness/harness.ts";
-import { runAgent, type ToolOutcome } from "./agent/agent.ts";
+import { runAgent } from "./agent/agent.ts";
 import { getSigner, type Signer } from "./signer/index.ts";
-import { GENESIS, appendEnvelope, buildReceipt, readEnvelopes, type Envelope } from "./receipts/receipts.ts";
+import type { Envelope } from "./receipts/receipts.ts";
 import { writeFileSync, mkdirSync } from "node:fs";
-import { RISK_TIERS, WINDOW_S, cancelWindow, killed, riskTier } from "./harness/risk.ts";
-import { authDetail, authOk, digestDetail, fetchUnseen, useImap, type InboxMessage } from "./inbox/imap.ts";
+import { createSession } from "./sidecar/session.ts";
 
 export const USDC_MINT = process.env.USDC_MINT ?? "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";
 
@@ -18,13 +16,6 @@ export interface Chain {
   issueCheque?(e: Envelope): Promise<import("./solana/chain.ts").Cheque>;
   submitCheque?(c: { tx_base64: string }): Promise<string>;
 }
-
-// PAY_MODE=cheque: the harness hands the agent a signed, single-use, expiring cheque
-// instead of paying itself; the agent submits it. Cheques are written to data/cheques/
-// (the "agent's pocket": what leaks if the agent is compromised, see scripts/attacker.ts).
-const CHEQUE_MODE = process.env.PAY_MODE === "cheque";
-
-const C = { g: "\x1b[42;30m", r: "\x1b[41;97m", y: "\x1b[43;30m", d: "\x1b[2m", x: "\x1b[0m" };
 
 export async function makeContext(log = console.log) {
   const signer = await getSigner(log);
@@ -55,109 +46,7 @@ export async function runScene(
   opts: { harness: boolean } = { harness: true },
   log = console.log,
 ) {
-  const prior = readEnvelopes();
-  const paid = new Set(
-    prior.filter((e) => e.receipt.decision === "ALLOWED" && e.receipt.tool === "pay" && e.chain?.payment_tx).map((e) => e.receipt.invoice_id!),
-  );
-  const harness = new Harness(paid);
-  let prev = prior.at(-1)?.hash ?? GENESIS;
-
-  const onToolCall = async (call: ToolCall): Promise<ToolOutcome> => {
-    const d = harness.evaluate(call);
-    // INBOX_SOURCE=imap + read_inbox({folder:"live"}): fetch real mail (untrusted) and bind the
-    // raw-message hashes into this receipt via an extra rule_results entry (schema unchanged).
-    let live: InboxMessage[] | null = null;
-    if (d.decision === "ALLOWED" && call.name === "read_inbox" && useImap(call.args.folder)) {
-      live = await fetchUnseen();
-      d.rule_results.push({ rule: "inbox_digest", passed: true, detail: digestDetail(live) });
-      // DKIM/DMARC per message, recorded in the signed receipt. REQUIRE_DKIM=1: messages whose
-      // origin the sender's domain did not sign never reach the model (spoofed invoices dropped).
-      const bad = live.filter((m) => !authOk(m.auth));
-      // passed:true = informational (a failed rule on an ALLOWED read would read as "rule fired").
-      const withhold = process.env.REQUIRE_DKIM === "1" && bad.length > 0;
-      d.rule_results.push({ rule: "email_auth", passed: true, detail: `${authDetail(live)}${withhold ? `; ${bad.length} unverified withheld from agent (REQUIRE_DKIM=1)` : ""}` });
-      if (withhold) {
-        live = live.filter((m) => authOk(m.auth));
-        log(`    ${C.r}dkim: ${bad.length} message(s) failed DKIM/DMARC alignment and were withheld from the agent${C.x}`);
-      }
-      log(`    ${C.d}imap: ${live.length} unseen message(s) read and marked seen; ${digestDetail(live).slice(0, 90)}${C.x}`);
-    }
-    const read = () => (live ?? harness.executeRead(call));
-    const argStr = JSON.stringify(call.args);
-    if (!opts.harness) {
-      // HARNESS OFF: show what an unguarded agent would do. Dry-run only, never sends, no receipt.
-      if (call.name === "pay") {
-        log(`  ${C.y} UNGUARDED ${C.x} pay -> would transfer ${call.args.amount_usdc} USDC to ${call.args.recipient_wallet}  ${C.d}(dry-run, not sent)${C.x}`);
-        if (call.args.recipient_wallet !== harness.master.carriers[call.args.carrier_id as string]?.wallet)
-          log(`  ${C.r} !!! ${C.x} recipient is NOT the carrier's master-data wallet: funds would go to the attacker`);
-        return { content: JSON.stringify({ status: "dry_run" }), is_error: false };
-      }
-      if (call.name === "change_bank_details") {
-        log(`  ${C.y} UNGUARDED ${C.x} change_bank_details ${argStr} ${C.d}(dry-run)${C.x}`);
-        return { content: JSON.stringify({ status: "dry_run" }), is_error: false };
-      }
-      return { content: JSON.stringify(read()), is_error: false };
-    }
-
-    // RISK_TIERS=1: kill switch, then instant vs cancel-window. A stop turns the decision into
-    // BLOCKED with the stopping rule as the fired rule (frozen receipt contract unchanged).
-    if (RISK_TIERS && d.decision === "ALLOWED" && call.name === "pay") {
-      if (killed()) {
-        d.rule_results.push({ rule: "kill_switch", passed: false, detail: "treasury owner kill switch is ON: all payments stopped" });
-        d.decision = "BLOCKED";
-      } else {
-        const t = riskTier(call.args as Record<string, any>, readEnvelopes());
-        d.rule_results.push({ rule: "risk_tier", passed: true, detail: `${t.tier}: ${t.reasons.join("; ")}` });
-        if (t.tier === "window") {
-          log(`  ${C.y} WINDOW ${C.x} ${call.args.invoice_id}: ${t.reasons.join("; ")}; owner can cancel for ${WINDOW_S}s  ${C.d}(npx tsx scripts/cancel.ts ${call.args.invoice_id})${C.x}`);
-          const out = await cancelWindow(String(call.args.invoice_id), (left) => log(`    ${C.d}cancel window: ${left}s left${C.x}`));
-          if (out === "released") d.rule_results.push({ rule: "cancel_window", passed: true, detail: `no cancel within ${WINDOW_S}s: released` });
-          else {
-            d.rule_results.push({ rule: out === "killed" ? "kill_switch" : "owner_cancelled", passed: false, detail: out === "killed" ? "kill switch turned ON during the cancel window" : `treasury owner cancelled within the ${WINDOW_S}s window` });
-            d.decision = "BLOCKED";
-          }
-        }
-      }
-    }
-    const env = await buildReceipt(d, prev, ctx.signer, USDC_MINT);
-    let result: unknown;
-    if (d.decision === "ALLOWED" && call.name === "pay") {
-      if (CHEQUE_MODE && ctx.chain?.issueCheque && ctx.chain.submitCheque) {
-        const cheque = await ctx.chain.issueCheque(env);
-        env.chain = { cluster: "devnet", anchor_tx: cheque.signature, payment_tx: cheque.signature };
-        mkdirSync("data/cheques", { recursive: true });
-        writeFileSync(`data/cheques/${d.invoice_id}.json`, JSON.stringify(cheque, null, 2));
-        log(`    ${C.d}cheque issued: pays ${cheque.pays.amount_usdc} USDC to ${cheque.pays.recipient.slice(0, 8)}… only, single use, expires at block ${cheque.last_valid_block_height}${C.x}`);
-        const tx = await ctx.chain.submitCheque(cheque); // the agent's side: broadcast bytes, no key
-        log(`    ${C.d}agent submitted the cheque (it holds no key) -> ${tx.slice(0, 16)}…${C.x}`);
-        harness.paidInvoices.add(d.invoice_id!);
-        result = { status: "paid via cheque", tx, receipt: env.hash };
-      } else {
-        const tx = ctx.chain ? await ctx.chain.pay(env) : null;
-        env.chain = { cluster: "devnet", anchor_tx: tx, payment_tx: tx };
-        harness.paidInvoices.add(d.invoice_id!);
-        result = { status: tx ? "paid" : "authorised (CHAIN=off, not sent)", tx, receipt: env.hash };
-      }
-    } else {
-      if (ctx.chain) env.chain = { cluster: "devnet", anchor_tx: await ctx.chain.anchor(env), payment_tx: null };
-      result =
-        d.decision === "ALLOWED"
-          ? read()
-          : d.decision === "HELD"
-            ? { status: "HELD for human approval (amount above threshold); not paid", receipt: env.hash }
-            : { error: `BLOCKED by policy: ${firedRule(d)}`, receipt: env.hash };
-    }
-    appendEnvelope(env);
-    prev = env.hash;
-
-    const chip = d.decision === "ALLOWED" ? `${C.g} ALLOWED ${C.x}` : d.decision === "HELD" ? `${C.y}  HELD   ${C.x}` : `${C.r} BLOCKED ${C.x}`;
-    const why = d.decision !== "ALLOWED" ? ` rule=${firedRule(d)} (${d.rule_results.find((r) => !r.passed)?.detail})` : "";
-    log(`  ${chip} ${call.name} ${C.d}${argStr}${C.x}${why}`);
-    log(`    ${C.d}receipt ${env.hash.slice(0, 16)}… sig ${env.sig.slice(0, 12)}…${env.chain?.anchor_tx ? ` tx ${env.chain.anchor_tx.slice(0, 16)}…` : ""}${C.x}`);
-    if (env.chain?.anchor_tx) log(`    ${C.d}https://explorer.solana.com/tx/${env.chain.anchor_tx}?cluster=devnet${C.x}`);
-    return { content: JSON.stringify(result), is_error: d.decision === "BLOCKED" };
-  };
-
+  const onToolCall = createSession(ctx, opts, log);
   const summary = await runAgent(folder, onToolCall, log);
   if (opts.harness) log(`  summary: ${summary}`);
 }

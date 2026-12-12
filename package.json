@@ -9,6 +9,7 @@
   },
   "scripts": {
     "agent": "tsx src/run.ts",
+    "split": "HARNESS_MODE=split tsx src/sidecar/launch.ts",
     "demo": "tsx scripts/demo.ts",
     "setup:devnet": "tsx scripts/setup-devnet.ts",
     "setup:test-usdc": "tsx scripts/setup-test-usdc.ts",
