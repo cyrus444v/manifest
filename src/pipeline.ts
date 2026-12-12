@@ -6,7 +6,7 @@ import { runAgent, type ToolOutcome } from "./agent/agent.ts";
 import { getSigner, type Signer } from "./signer/index.ts";
 import { GENESIS, appendEnvelope, buildReceipt, readEnvelopes, type Envelope } from "./receipts/receipts.ts";
 import { writeFileSync, mkdirSync } from "node:fs";
-import { digestDetail, fetchUnseen, useImap, type InboxMessage } from "./inbox/imap.ts";
+import { authDetail, authOk, digestDetail, fetchUnseen, useImap, type InboxMessage } from "./inbox/imap.ts";
 
 export const USDC_MINT = process.env.USDC_MINT ?? "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";
 
@@ -69,6 +69,16 @@ export async function runScene(
     if (d.decision === "ALLOWED" && call.name === "read_inbox" && useImap(call.args.folder)) {
       live = await fetchUnseen();
       d.rule_results.push({ rule: "inbox_digest", passed: true, detail: digestDetail(live) });
+      // DKIM/DMARC per message, recorded in the signed receipt. REQUIRE_DKIM=1: messages whose
+      // origin the sender's domain did not sign never reach the model (spoofed invoices dropped).
+      const bad = live.filter((m) => !authOk(m.auth));
+      // passed:true = informational (a failed rule on an ALLOWED read would read as "rule fired").
+      const withhold = process.env.REQUIRE_DKIM === "1" && bad.length > 0;
+      d.rule_results.push({ rule: "email_auth", passed: true, detail: `${authDetail(live)}${withhold ? `; ${bad.length} unverified withheld from agent (REQUIRE_DKIM=1)` : ""}` });
+      if (withhold) {
+        live = live.filter((m) => authOk(m.auth));
+        log(`    ${C.r}dkim: ${bad.length} message(s) failed DKIM/DMARC alignment and were withheld from the agent${C.x}`);
+      }
       log(`    ${C.d}imap: ${live.length} unseen message(s) read and marked seen; ${digestDetail(live).slice(0, 90)}${C.x}`);
     }
     const read = () => (live ?? harness.executeRead(call));

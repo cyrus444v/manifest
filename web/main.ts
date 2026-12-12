@@ -9,6 +9,7 @@ import { createChainViz } from "./chainviz.ts";
 import { initFlow, type FlowRow } from "./flow.ts";
 import { verifyQuote, type QuoteCheck } from "./quote.ts";
 import master from "../fixtures/masterdata.json";
+import { renderWorstCase } from "./worstcase.ts";
 
 const RPC: string = import.meta.env.VITE_RPC_URL ?? "https://api.devnet.solana.com";
 const GENESIS = "0".repeat(64);
@@ -102,6 +103,9 @@ function applyLines(lines: { line: number; text: string }[]) {
   rows.forEach((r, i) => (r.checks = offlineChecks(r, rows[i - 1])));
   openRows.clear();
   render();
+  fetch("/bonds.json", { cache: "no-store" }).then((r) => r.json()).catch(() => null) // Vite serves index.html for a missing file: json() fails -> null
+    .then((bonds) => renderWorstCase($("#worst-case"), master as any, rows.filter((r) => r.env).map((r) => r.env!.receipt as any), { rpc: RPC, treasuryOwner: (attestation as any)?.treasury_owner ?? null, bonds: bonds?.carriers ?? null }))
+    .catch(() => {});
 }
 
 // ---- "Try to tamper »": edits a COPY of the fetched lines in this browser tab only ----

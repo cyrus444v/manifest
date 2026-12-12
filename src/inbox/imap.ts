@@ -6,6 +6,7 @@
 import { createHash } from "node:crypto";
 import { ImapFlow } from "imapflow";
 import { simpleParser } from "mailparser";
+import { authenticate } from "mailauth";
 
 export const LIVE_FOLDER = "live";
 export const BODY_CAP = 4000; // chars of plain text handed to the model per message
@@ -18,7 +19,31 @@ export type InboxMessage = {
   body: string;
   channel: "email";
   sha256: string; // of the raw RFC 822 source, hex
+  auth?: EmailAuth; // DKIM/DMARC result: the sender DOMAIN signed this message (not our key)
 };
+
+// Input authenticity without a key we issue: the carrier's mail server signs every message
+// with the domain's DKIM key (published in DNS). dkim=pass for d=<From domain> + dmarc=pass
+// means the From address can't be spoofed. Still untrusted CONTENT, but authentic ORIGIN.
+export type EmailAuth = { dkim: string; dkim_domain: string | null; dmarc: string; from_domain: string; aligned: boolean };
+
+export async function emailAuth(raw: Buffer, opts: { resolver?: (name: string, rr: string) => Promise<any> } = {}): Promise<EmailAuth> {
+  try {
+    const r: any = await authenticate(raw, { trustReceived: false, disableArc: true, disableBimi: true, ...(opts.resolver ? { resolver: opts.resolver } : {}) } as any);
+    const sigs: any[] = r.dkim?.results ?? [];
+    const pass = sigs.find((x) => x.status?.result === "pass");
+    const fromDomain = String(r.dmarc?.domain ?? r.headerFrom?.[0]?.split("@")[1] ?? "").toLowerCase();
+    const dkimDomain = pass ? String(pass.signingDomain ?? "").toLowerCase() : null;
+    const aligned = !!dkimDomain && (dkimDomain === fromDomain || fromDomain.endsWith(`.${dkimDomain}`));
+    return { dkim: pass ? "pass" : String(sigs[0]?.status?.result ?? "none"), dkim_domain: dkimDomain, dmarc: String(r.dmarc?.status?.result ?? "none"), from_domain: fromDomain, aligned };
+  } catch (e) {
+    return { dkim: "temperror", dkim_domain: null, dmarc: "temperror", from_domain: "", aligned: false };
+  }
+}
+
+export const authOk = (a?: EmailAuth) => !!a && a.dkim === "pass" && a.aligned;
+export const authDetail = (msgs: InboxMessage[]) =>
+  `email auth: ${msgs.length ? msgs.map((m) => `${m.sha256.slice(0, 12)} dkim=${m.auth?.dkim ?? "n/a"}${m.auth?.dkim_domain ? `(d=${m.auth.dkim_domain})` : ""} dmarc=${m.auth?.dmarc ?? "n/a"} from=${m.auth?.from_domain ?? "?"}${authOk(m.auth) ? " OK" : " UNVERIFIED"}`).join("; ") : "(no messages)"}`;
 
 // Account notices from the mailbox provider (sign-in / security alerts) are not
 // invoices: skipped, left unread, not shown to the model, not in the digest.
@@ -57,6 +82,7 @@ export async function toInboxMessage(raw: Buffer, fallbackDate?: Date): Promise<
     body: cap(text.replace(/\r\n/g, "\n").trim()),
     channel: "email",
     sha256: createHash("sha256").update(raw).digest("hex"),
+    auth: process.env.EMAIL_AUTH === "0" ? undefined : await emailAuth(raw),
   };
 }
 

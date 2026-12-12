@@ -58,6 +58,12 @@ owns: docs/SUBMISSION.md, README.md (top "Verify it yourself" section only)
 spec: Superteam Earn copy. No code changes. Placeholders for the final-run payment tx, the T20 rejected-replay simulation, and the video link.
 - Done: docs/SUBMISSION.md (150-word description, three track requirements, real/simulated/pending). README "Verify it yourself" gained one line each for Verify hardware quote and Try to tamper. Placeholders left for the final-run payment tx, T20, and the video.
 
+## T23 trust layer: DKIM, worst case, risk tiers, bonds — claude — in-progress
+owns: src/inbox/imap.ts (email auth only), web/worstcase.ts, test/emailauth.test.ts, scripts/bond.ts, scripts/cancel.ts, src/harness/risk.ts
+needs: src/pipeline.ts (email_auth rule, risk window), web/main.ts + web/index.html (worst-case panel hook)
+- DKIM/DMARC: every IMAP message gets auth {dkim, dkim_domain, dmarc, aligned} via mailauth; read_inbox receipt carries rule email_auth (informational, passed:true). REQUIRE_DKIM=1 withholds unaligned messages from the model. Tests: signed passes, edited body fails, unsigned spoof fails.
+- Worst case today panel: sum of open auto-payable agreement caps (agreed + allowed surcharges, <= approval threshold), recipients limited to master-data wallets, paid shipments excluded; optional /bonds.json coverage.
+
 ## T21 tamper demo on the page — cyrus — done
 owns: web/ only
 spec: "Try to tamper »" near the ledger: in-memory only (raise first ALLOWED pay amount / flip first BLOCKED pay to ALLOWED / delete first BLOCKED receipt), re-run existing checks + canvas + flow + counters + banner; note "Simulated in your browser only..."; Reset restores. Never touches the server.
