@@ -37,6 +37,9 @@ export async function makeContext(log = console.log) {
       chain = await DevnetChain.oneKey(Keypair.fromSecretKey(signer.solanaSecretKey()), log);
       signer.attestation.treasury_owner = signer.attestation.signer_pubkey;
     } else chain = await DevnetChain.fromEnv(log);
+  } else if (process.env.CHAIN === "program") {
+    const { ProgramChain } = await import("./solana/program.ts");
+    chain = await ProgramChain.fromEnv(signer.publicKey(), log);
   }
   writeFileSync("data/attestation.json", JSON.stringify(signer.attestation, null, 2));
   return { signer, chain };
