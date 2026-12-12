@@ -1,12 +1,10 @@
 # TASKS.md — claim before coding (see AGENTS.md). Format: id · owner · status · owns
 
 ## HANDOFF (rewrite at end of every session)
-- Done T22 (grok): docs/SUBMISSION.md for the Superteam Earn form (150-word description, three track requirements, real vs simulated vs pending). README "Verify it yourself" has one line each for Verify hardware quote and Try to tamper. Placeholders, do not invent: final-run payment tx, T20 rejected-replay simulation, video link. No code changes.
-- Done T21 (cyrus): ledger "Try to tamper" is in-memory only. Not published yet; it ships with the final run. T19 in-browser DCAP is on main (c4a9ae6).
-- Next is the fresh final program + TDX run. The deployed program Bb8dBf17ikGc8XNrS8kMXob56SBHUuNsEhzbrWrLMY9z already has this invoice and chain head, so it cannot be reused. VM: `git pull && npm ci`, funded ignored `.keys/fee-payer.json` and `.keys/treasury.json`, solana >=4.3, cargo build-sbf platform tools v1.57. New keypairs `.keys/manifest-final.json` and `.keys/manifest-final-buffer.json`; `sed` the new id over Bb8dBf17… in programs/manifest/src/lib.rs (never commit that edit); `npx tsx scripts/deploy-program.ts`.
-- Shell A, keep it running (the TDX key exists only in that process): archive data/receipts.jsonl, then `sudo -E env PATH="$PATH" SIGNER=tdx CHAIN=program PROGRAM_REQUIRE_TDX=1 PROGRAM_KEY_WAIT_MS=600000 PAY_MODE=direct AGENT=live INBOX_SOURCE=imap PAYER_KEYPAIR=.keys/fee-payer.json FEE_PAYER_KEYPAIR=.keys/fee-payer.json MANIFEST_PROGRAM_ID="$MANIFEST_PROGRAM_ID" npx tsx src/run.ts scene1 scene2 scene3 scene4 live`.
-- Shell B: `FEE_PAYER_KEYPAIR=.keys/fee-payer.json MANIFEST_PROGRAM_ID=<same> npx tsx scripts/deploy-program.ts --set-harness-key <printed TDX pubkey>`. Then `npm run verify && node scripts/verify-dcap.mjs && node scripts/anchor-dcap.mjs`. Publish the matching receipts, attestation, scenes, program, dcap, dcap-collateral and dcap-anchor files with `npm run publish:web`.
-- Gotcha: `PROGRAM_REQUIRE_TDX=1` turns a mock fallback into an error. Do not emit receipts before shell B registers the TDX key. This run is PAY_MODE=direct; CHAIN=devnet remains the fallback. `npm test && npm run typecheck` after any VM source edit. Laptop data/dcap.json is from the existing quote, not the final program run.
+- Done ui/polish (grok): demo3 flow diagram is a wrapping layout with Walk me through it (right arrow = next). Motion is CSS only. Published 17:12 London. Receipts unchanged, 22 lines, byte-identical to data/receipts.jsonl. Verify all, hardware quote, and tamper still green. Backup: ~/hackathon/demo3-backup-171154.
+- Claims unchanged: this published run replayed scripted scene calls. AttestedSignerAccount registration is pending. Program Bb8dBf17… cannot be reused.
+- Not done: a fresh final program + TDX run. This laptop has no SSH to the TDX VM. Do not sed declare_id into a commit. Do not publish over demo3 after 17:40 London unless that run is verified.
+- Gotcha: publish:web rsyncs with --delete. PROGRAM_REQUIRE_TDX=1 turns a mock fallback into an error. Register the TDX key before emitting receipts.
 
 ## T1 M1 receipts + MockSigner + harness — claude — done
 ## T2 M2 devnet memo anchor + USDC pay + scripts/setup-devnet.ts — claude — done (verified on devnet)

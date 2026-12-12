@@ -1,4 +1,4 @@
-// "00 How it works": live flow diagram (inline SVG) + "Replay the run" animation.
+// "00 How it works": flow diagram + "Replay the run" + presenter walkthrough.
 // Presentation only: it reads the rows/checks main.ts already computed and asks devnet directly.
 // Status dots: green = verified live from devnet, grey = pending / not deployed, red = mismatch. Never a fake green.
 import { sha256 } from "@noble/hashes/sha2.js";
@@ -69,17 +69,32 @@ async function payMode(): Promise<string | null> {
   return null;
 }
 
-// ---------- layout (viewBox units) ----------
-const W = 1180, H = 470, MID = 250;
-const ST = {
-  inbox: { x: 0, y: 160, w: 120, h: 180 },
-  agent: { x: 182, y: 160, w: 132, h: 180 },
-  harness: { x: 392, y: 70, w: 250, h: 360 },
-  sol: { x: 712, y: 18, w: 322, h: 440 },
-  page: { x: 1088, y: 160, w: 92, h: 180 },
-};
+type Step = { id: string; kicker: string; title: string; body: string; explain: string; goto: string; cls: string };
+const STEPS: Step[] = [
+  { id: "mail", kicker: "01 · input", title: "Carrier invoice emails", body: "Untrusted input. A person sends the invoice. Manifest does not send mail.", explain: "Carrier invoice emails are untrusted input. Manifest does not send them.", goto: "ledger", cls: "" },
+  { id: "gmail", kicker: "02 · inbox", title: "Demo Gmail inbox", body: "IMAP. Unread only, oldest first. A message is marked seen once it is read.", explain: "The demo inbox is read over IMAP, unread only, oldest first.", goto: "ledger", cls: "" },
+  { id: "reader", kicker: "03 · reader", title: "Inbox reader", body: "Hashes the raw email. A live IMAP read stores DKIM and DMARC as email_auth. These published receipts are scripted, so that entry is not in the file.", explain: "The inbox reader hashes the raw email. A live IMAP read records DKIM and DMARC as email_auth. This published run replayed scripted calls, so email_auth is not in these receipts.", goto: "ledger", cls: "" },
+  { id: "agent", kicker: "04 · model", title: "AI agent", body: "Proposes tool calls only. It never holds the signer key.", explain: "The agent only proposes tool calls. It never holds the keys.", goto: "ledger", cls: "" },
+  { id: "master", kicker: "side · input", title: "Master data", body: "Carriers, wallets and contracts. Fed into the harness. The model cannot rewrite them.", explain: "Master data — carriers, wallets, contracts — is an input to the harness.", goto: "ledger", cls: "side" },
+  { id: "harness", kicker: "05 · decide", title: "Harness rules", body: "Ten deterministic rules. No model in the decision. Price band is amount_within_tolerance, ±2%. Dashed chips are the live-inbox checks: email_auth, and invoice_from_carrier_domain. They are not in this scripted file.", explain: "The harness allows or blocks with tool_allowlist, wallet_matches_master_data, surcharges_in_contract, amount_within_tolerance (±2%), no_duplicate_payment, and the other fixed rules. A live inbox can also record email_auth and block a pay with invoice_from_carrier_domain. This published run replayed scripted calls.", goto: "ledger", cls: "" },
+  { id: "allowed", kicker: "06 · pass", title: "ALLOWED", body: "Every rule passed. A payment may be sent.", explain: "ALLOWED means every harness rule passed.", goto: "ledger", cls: "path-ok" },
+  { id: "blocked", kicker: "06 · stop", title: "BLOCKED", body: "A rule failed. Nothing is paid.", explain: "BLOCKED means a harness rule failed. Nothing is paid.", goto: "ledger", cls: "path-bad" },
+  { id: "usdc", kicker: "from ALLOWED", title: "USDC on devnet", body: "Only an allowed pay moves USDC. A blocked call pays nothing.", explain: "USDC moves on Solana devnet only for an ALLOWED payment.", goto: "verify", cls: "path-ok" },
+  { id: "receipt", kicker: "07 · sign", title: "Signed receipt", body: "The attestation panel below says whether this key is hardware-backed.", explain: "Each decision is a signed receipt. On the published run the key was generated inside an Intel TDX VM and bound in the quote REPORT_DATA. On-chain registration is pending.", goto: "verify", cls: "" },
+  { id: "chain", kicker: "08 · chain", title: "Hash-chained receipts.jsonl", body: "Each hash covers this receipt and the previous hash.", explain: "Receipts are hash-chained in receipts.jsonl. Change one byte and the next link fails.", goto: "how", cls: "" },
+  { id: "solana", kicker: "09 · anchor", title: "Solana devnet", body: "Memo manifest:v1:<hash>:<sig> on the anchor transaction.", explain: "The anchor transaction's memo is manifest:v1:<hash>:<sig> on Solana devnet.", goto: "verify", cls: "" },
+  { id: "page", kicker: "10 · here", title: "This verifier page", body: "Recomputes the signature, the chain and the devnet transaction in your browser.", explain: "This page recomputes signatures, the chain and the devnet transaction. It does not ask you to trust the server.", goto: "verify", cls: "" },
+  { id: "recheck", kicker: "11 · anyone", title: "Anyone re-checks", body: "Signatures, chain, the devnet transaction, and the TDX quote via @phala/dcap-qvl. The published DCAP result is UpToDate. AttestedSignerAccount is still pending.", explain: "Anyone can re-check the signature, the chain, the devnet transaction and the TDX quote in the browser. Intel DCAP runs through open-source @phala/dcap-qvl. The published result is UpToDate. On-chain key registration is pending.", goto: "verify", cls: "" },
+];
+const STEP_BY_ID = Object.fromEntries(STEPS.map((s) => [s.id, s]));
+
 const SUB = ["cc", "prog", "vault", "memo"] as const;
-const subBox = (i: number) => ({ x: ST.sol.x + 14, y: ST.sol.y + 40 + i * 101, w: ST.sol.w - 28, h: 91 });
+const LIVE_TITLE: Record<(typeof SUB)[number], string> = {
+  cc: "Confidential Compute verifier",
+  prog: "Manifest program",
+  vault: "Vault",
+  memo: "Memo receipts + USDC",
+};
 
 export function initFlow(root: HTMLElement, ctx: FlowCtx) {
   const live: Record<(typeof SUB)[number], Live> = {
@@ -89,83 +104,141 @@ export function initFlow(root: HTMLElement, ctx: FlowCtx) {
     memo: { dot: "pending", l1: "checking…", l2: "" },
   };
   let cfg: ProgramCfg = null, mode: string | null = null, onchainHead: string | null = null, lastRun = "";
-  let replaying = false, speed = 1, jump = false, stopReq = false;
+  let replaying = false, speed = 1, jump = false, stopReq = false, step = -1;
+
+  const node = (id: string, i: number) => {
+    const s = STEP_BY_ID[id];
+    return `<button type="button" class="fnode ${s.cls}" data-step="${s.id}" data-goto="${s.goto}" style="--i:${i}">
+      <span class="fnode-k">${esc(s.kicker)}</span>
+      <span class="fnode-t">${esc(s.title)}</span>
+      <span class="fnode-b"${id === "receipt" ? ' id="flow-receipt-body"' : ""}>${esc(s.body)}</span>
+    </button>`;
+  };
 
   root.innerHTML = `
-    <div class="flow-head">
-      <div class="flow-ctl">
-        <button id="flow-play" class="cta">Replay the run</button>
-        <button id="flow-speed" title="replay speed">1×</button>
-        <button id="flow-jump">Jump to blocked</button>
-        <span class="hud" id="flow-status"></span>
-      </div>
+    <div class="flow-ctl">
+      <button type="button" id="flow-walk">Walk me through it</button>
+      <button type="button" id="flow-play" class="cta">Replay the run</button>
+      <button type="button" id="flow-speed" title="replay speed">1×</button>
+      <button type="button" id="flow-jump">Jump to blocked</button>
+      <span class="hud" id="flow-status">Right arrow · next step</span>
     </div>
-    <div class="flow-svg"><svg id="flow" viewBox="0 0 ${W} ${H}" role="img" aria-label="Flow: inbox, agent, harness and signer, Solana devnet, this page"></svg></div>
-    <p class="flow-explain hud" id="flow-explain">Click any stage to see what it proves.</p>
+    <div class="flow-board" id="flow-board">
+      <div class="flow-lane">
+        ${node("mail", 0)}${node("gmail", 1)}${node("reader", 2)}${node("agent", 3)}
+      </div>
+      <div class="flow-rail" aria-hidden="true"><span class="particle"></span></div>
+      <div class="flow-lane">
+        ${node("master", 4)}
+        <button type="button" class="fnode wide" data-step="harness" data-goto="ledger" style="--i:5">
+          <span class="fnode-k">${esc(STEP_BY_ID.harness.kicker)}</span>
+          <span class="fnode-t">${esc(STEP_BY_ID.harness.title)}</span>
+          <span class="rules">${RULES.map((r) => `<span class="rule" data-rule="${r}">${esc(r)}</span>`).join("")}<span class="rule live-rule" data-rule="email_auth">email_auth</span><span class="rule live-rule" data-rule="invoice_from_carrier_domain">invoice_from_carrier_domain</span></span>
+          <span class="fnode-b">${esc(STEP_BY_ID.harness.body)}</span>
+        </button>
+        <div class="flow-split">
+          ${node("allowed", 6)}${node("blocked", 7)}
+        </div>
+      </div>
+      <div class="flow-rail split" aria-hidden="true"><span class="particle ok"></span><span class="particle bad"></span></div>
+      <div class="flow-lane">
+        ${node("usdc", 8)}${node("receipt", 9)}${node("chain", 10)}${node("solana", 11)}
+      </div>
+      <div class="flow-rail" aria-hidden="true"><span class="particle"></span></div>
+      <div class="flow-lane cols-2">
+        ${node("page", 12)}${node("recheck", 13)}
+      </div>
+      <span id="flow-walker" hidden></span>
+    </div>
+    <p class="flow-legend">Green border follows the allowed path. Red border is the blocked path. Dots in the devnet cards are live reads: green only when this browser sees it on-chain, grey means pending.</p>
+    <p class="flow-explain" id="flow-explain" aria-live="polite">Hover any stage, or press Walk me through it. Right arrow moves to the next step.</p>
+    <p class="flow-note">This published run replayed scripted agent calls. On-chain key registration (AttestedSignerAccount) is pending.</p>
+    <p class="flow-note" id="flow-mode" hidden></p>
+    <p class="hud flow-live-label">Checked live on Solana devnet</p>
+    <div class="flow-lane" id="flow-live"></div>
     <ol class="flow-steps" id="flow-steps"></ol>`;
-  const svg = root.querySelector("#flow") as SVGSVGElement;
   const $ = (s: string) => root.querySelector(s) as HTMLElement;
 
-  function box(id: string, b: { x: number; y: number; w: number; h: number }, title: string, lines: string[], cls = "") {
-    return `<g class="stage ${cls}" data-explain="${id}" id="st-${id}" tabindex="0">
-      <rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="8" />
-      <text class="t-eyebrow" x="${b.x + 14}" y="${b.y + 24}">${esc(title)}</text>
-      ${lines.map((l, i) => `<text class="t-line ${i === lines.length - 1 && cls.includes("warn") ? "t-warn" : ""}" x="${b.x + 14}" y="${b.y + 52 + i * 20}">${esc(l)}</text>`).join("")}
-    </g>`;
+  function paintWalk() {
+    const current = step >= 0 ? STEPS[step] : null;
+    root.querySelectorAll<HTMLElement>("[data-step]").forEach((el) => {
+      const i = STEPS.findIndex((s) => s.id === el.dataset.step);
+      el.classList.toggle("walk", !!current && el.dataset.step === current.id);
+      el.classList.toggle("seen", !!current && i >= 0 && i < step);
+    });
+    if (!current) {
+      $("#flow-walker").hidden = true;
+      return;
+    }
+    $("#flow-explain").textContent = current.explain;
+    $("#flow-status").textContent = `STEP ${step + 1}/${STEPS.length} · ${current.title}`;
+    const walker = $("#flow-walker");
+    walker.classList.toggle("bad", current.cls === "path-bad");
+    if (ctx.reducedMotion) { walker.hidden = true; return; }
+    const board = $("#flow-board");
+    const nodeEl = root.querySelector<HTMLElement>(`[data-step="${current.id}"]`);
+    if (!nodeEl) return;
+    const was = !walker.hidden;
+    const br = board.getBoundingClientRect();
+    const nr = nodeEl.getBoundingClientRect();
+    walker.hidden = false;
+    if (!was) walker.style.transition = "none";
+    walker.style.transform = `translate(${nr.left - br.left + nr.width / 2}px, ${nr.top - br.top + 18}px)`;
+    if (!was) { walker.getBoundingClientRect(); walker.style.transition = ""; }
   }
-  function arrow(x1: number, x2: number, label: string, id: string) {
-    return `<g class="arrow" id="ar-${id}"><line x1="${x1 + 4}" y1="${MID}" x2="${x2 - 8}" y2="${MID}" marker-end="url(#ah)" />
-      <text class="t-arrow" x="${(x1 + x2) / 2}" y="${MID - 10}" text-anchor="middle">${esc(label)}</text></g>`;
+
+  function focusStep(id: string, jumpToSection: boolean) {
+    const i = STEPS.findIndex((s) => s.id === id);
+    if (i < 0) return;
+    if (replaying) stopReq = true;
+    step = i;
+    paintWalk();
+    const behavior = ctx.reducedMotion ? "auto" : "smooth";
+    if (jumpToSection) document.getElementById(STEPS[i].goto)?.scrollIntoView({ behavior, block: "start" });
+    else root.querySelector<HTMLElement>(`[data-step="${id}"]`)?.scrollIntoView({ behavior, block: "nearest" });
+  }
+
+  function nextWalk() {
+    focusStep(STEPS[(step + 1) % STEPS.length].id, false);
   }
 
   function draw() {
     const a = ctx.attestation(), rows = ctx.rows();
-    const tdx = !!a && !a.mock;
-    const boundary = !a ? "NO ATTESTATION FILE" : tdx ? `INTEL TDX VM · attested key ${short(a.signer_pubkey)}` : "MOCK · normal host";
-    const hb = ST.harness;
-        const subs = SUB.map((k, i) => {
-      const b = subBox(i), L = live[k];
-      const title = ({ cc: "a // CONFIDENTIAL COMPUTE VERIFIER", prog: "b // MANIFEST PROGRAM (T13)", vault: "c // VAULT (PROGRAM PDA)", memo: "d // MEMO RECEIPTS + USDC" } as const)[k];
-      return `<g class="sub" data-explain="${k}" id="sub-${k}" tabindex="0">
-        <rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="6" />
-        <circle class="dot ${L.dot}" cx="${b.x + 16}" cy="${b.y + 20}" r="5" />
-        <text class="t-sub" x="${b.x + 30}" y="${b.y + 24}">${title}</text>
-        <text class="t-line ${L.dot === "fail" ? "t-bad" : ""}" x="${b.x + 16}" y="${b.y + 50}">${esc(L.l1)}</text>
-        ${L.href ? `<a href="${esc(L.href)}" target="_blank" rel="noopener"><text class="t-link" x="${b.x + 16}" y="${b.y + 72}">${esc(L.l2)} ↗</text></a>` : `<text class="t-dim" x="${b.x + 16}" y="${b.y + 72}">${esc(L.l2)}</text>`}
-      </g>`;
-    }).join("");
-    svg.innerHTML = `
-      <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8c8c8c"/></marker></defs>
-      ${arrow(ST.inbox.x + ST.inbox.w, ST.agent.x, "reads", "1")}
-      ${arrow(ST.agent.x + ST.agent.w, hb.x + 18, "proposes", "2")}
-      ${arrow(hb.x + hb.w, ST.sol.x, mode === "cheque" ? "cheque" : "signed tx", "3")}
-      ${mode === "cheque" ? `<text class="t-arrow" x="${(hb.x + hb.w + ST.sol.x) / 2}" y="${MID + 22}" text-anchor="middle">single-use</text><text class="t-arrow" x="${(hb.x + hb.w + ST.sol.x) / 2}" y="${MID + 36}" text-anchor="middle">expires ~60s</text>` : ""}
-      ${arrow(ST.sol.x + ST.sol.w, ST.page.x, "reads", "4")}
-      ${box("inbox", ST.inbox, "01 // INBOX", ["emails +", "call", "transcripts", "untrusted"], "warn")}
-      ${box("agent", ST.agent, "02 // AGENT", ["Claude", "proposes tool", "calls only", "can be fooled"], "warn")}
-      <g class="boundary ${tdx ? "tdx" : "mock"}" data-explain="harness">
-        <rect x="${hb.x}" y="${hb.y}" width="${hb.w}" height="${hb.h}" rx="10" />
-        <text class="t-bound" x="${hb.x + 12}" y="${hb.y - 8}">${esc(boundary)}</text>
-      </g>
-      <g class="stage" data-explain="harness" id="st-harness" tabindex="0">
-        <rect x="${hb.x + 18}" y="${hb.y + 18}" width="${hb.w - 36}" height="${hb.h - 36}" rx="8" />
-        <text class="t-eyebrow" x="${hb.x + 32}" y="${hb.y + 44}">03 // HARNESS + SIGNER</text>
-        ${RULES.map((r, i) => `<text class="t-rule" id="rule-${r}" x="${hb.x + 32}" y="${hb.y + 70 + i * 22}">${r}</text>`).join("")}
-        <text class="t-verdict" id="verdict" x="${hb.x + hb.w / 2}" y="${hb.y + hb.h - 28}" text-anchor="middle"></text>
-      </g>
-      <g class="solbox"><rect x="${ST.sol.x}" y="${ST.sol.y}" width="${ST.sol.w}" height="${ST.sol.h}" rx="10" />
-        <text class="t-eyebrow" x="${ST.sol.x + 14}" y="${ST.sol.y + 26}">04 // SOLANA DEVNET</text></g>
-      ${subs}
-      ${box("page", ST.page, "05 // PAGE", ["recomputes", "hash, sig,", "chain;", "reads devnet"])}
-      <g id="token" opacity="0"><circle r="9" class="tok-glow" /><circle r="5" class="tok" /><text id="tok-label" class="t-tok" y="-16" text-anchor="middle"></text></g>`;
+    const receiptBody = $("#flow-receipt-body");
+    if (receiptBody) {
+      receiptBody.textContent = !a
+        ? "No attestation file loaded."
+        : a.mock
+          ? "Mock signer on a normal host. Not a hardware key."
+          : "Key generated inside the Intel TDX VM and bound in the hardware quote REPORT_DATA. On-chain registration (AttestedSignerAccount) is pending.";
+    }
+    const modeEl = $("#flow-mode");
+    if (modeEl) {
+      modeEl.hidden = mode !== "cheque";
+      modeEl.textContent = mode === "cheque" ? "Pay path on this run: a single-use cheque that expires in about 60 seconds." : "";
+    }
+    const liveRoot = $("#flow-live");
+    if (liveRoot) {
+      liveRoot.innerHTML = SUB.map((k) => {
+        const L = live[k];
+        const line2 = L.href
+          ? `<a href="${esc(L.href)}" target="_blank" rel="noopener">${esc(L.l2 || "explorer")} ↗</a>`
+          : `<span class="dim">${esc(L.l2)}</span>`;
+        return `<div class="fnode live" data-explain="${k}">
+          <span class="fnode-k"><i class="live-dot ${L.dot}"></i>${esc(LIVE_TITLE[k])}</span>
+          <span class="fnode-t${L.dot === "fail" ? " bad-text" : ""}">${esc(L.l1)}</span>
+          <span class="fnode-b">${line2}</span>
+        </div>`;
+      }).join("");
+    }
     const bad = rows.filter((r) => r.failed).length;
+    const boundary = !a ? "NO ATTESTATION FILE" : a.mock ? "MOCK · normal host" : `INTEL TDX VM · attested key ${short(a.signer_pubkey)}`;
     $("#flow-steps").innerHTML = [
-      `INBOX: emails and call transcripts, untrusted input.`,
-      `AGENT: Claude proposes ${rows.length} tool calls; it can be fooled.`,
-      `HARNESS + SIGNER (${esc(boundary)}): ${RULES.length} deterministic rules decide; every decision is signed and hash-chained.`,
-      ...SUB.map((k) => `SOLANA ${k === "cc" ? "verifier" : k === "prog" ? "Manifest program" : k === "vault" ? "vault" : "memo receipts"}: ${esc(live[k].l1)} ${esc(live[k].l2)}`),
+      ...STEPS.map((s) => s.explain),
+      `HARNESS + SIGNER (${boundary}): ${RULES.length} deterministic rules decide; every decision is signed and hash-chained.`,
+      ...SUB.map((k) => `${LIVE_TITLE[k]}: ${live[k].l1} ${live[k].l2}`),
       `THIS PAGE: ${rows.length - bad}/${rows.length} receipts verify locally.`,
-    ].map((s) => `<li>${s}</li>`).join("");
+    ].map((s) => `<li>${esc(s)}</li>`).join("");
   }
 
   // ---------- live devnet status ----------
@@ -234,73 +307,43 @@ export function initFlow(root: HTMLElement, ctx: FlowCtx) {
     draw();
   }
 
-  // ---------- replay ----------
+  // ---------- replay (highlights the decision cards; same row + counter hooks as before) ----------
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms / speed));
-  const center = (b: { x: number; y: number; w: number; h: number }) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
-  async function move(to: { x: number; y: number }, ms: number) {
-    const tok = svg.querySelector("#token") as SVGGElement;
-    const m = /translate\(([-\d.]+),([-\d.]+)\)/.exec(tok.getAttribute("transform") ?? "") ?? [0, String(to.x), String(to.y)];
-    const fx = Number(m[1]), fy = Number(m[2]), t0 = performance.now(), dur = ms / speed;
-    await new Promise<void>((res) => {
-      const step = (now: number) => {
-        const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
-        tok.setAttribute("transform", `translate(${fx + (to.x - fx) * e},${fy + (to.y - fy) * e})`);
-        k < 1 ? requestAnimationFrame(step) : res();
-      };
-      requestAnimationFrame(step);
-    });
+  function clearReplay() {
+    root.querySelectorAll(".rule").forEach((el) => el.classList.remove("hit"));
+    root.querySelectorAll(".fnode").forEach((el) => el.classList.remove("replay", "replay-bad"));
   }
   async function replay() {
     if (replaying) { stopReq = true; return; }
     replaying = true; stopReq = false;
+    step = -1;
+    paintWalk();
     $("#flow-play").textContent = "Stop";
-    draw();
     const rows = ctx.rows(), n = { ALLOWED: 0, BLOCKED: 0, HELD: 0 };
-    const tok = svg.querySelector("#token") as SVGGElement, label = svg.querySelector("#tok-label") as SVGTextElement;
-    const verdict = svg.querySelector("#verdict") as SVGTextElement;
     ctx.tick(n);
     for (let i = 0; i < rows.length && !stopReq; i++) {
       const r = rows[i];
       const fast = jump && r.decision !== "BLOCKED" && !r.failed;
-      const sp = fast ? 12 : 1;
       ctx.onActive(i);
-      verdict.textContent = ""; svg.querySelectorAll(".t-rule").forEach((el) => el.classList.remove("hit"));
-      $("#flow-status").textContent = `RECEIPT ${r.line}/${rows.length} // ${r.tool}`;
-      tok.setAttribute("class", "");
-      tok.setAttribute("opacity", "1");
-      label.textContent = `#${r.line} ${r.tool}`;
-      tok.setAttribute("transform", `translate(${center(ST.inbox).x},${MID})`);
-      await move({ x: center(ST.agent).x, y: MID }, 220 / sp);
-      await move({ x: center(ST.harness).x, y: MID }, 220 / sp);
-      // harness decides
-      const cls = r.failed ? "fail" : r.decision.toLowerCase();
-      tok.setAttribute("class", cls);
-      svg.querySelectorAll(".t-rule").forEach((el) => el.classList.remove("hit"));
-      if (r.rule) svg.querySelector(`#rule-${r.rule}`)?.classList.add("hit");
-      verdict.textContent = r.failed ? `✗ ${r.failedCheck ?? "check"} failed` : r.decision === "ALLOWED" ? "ALLOWED" : `${r.decision} · ${r.rule ?? ""}`;
-      verdict.setAttribute("class", `t-verdict ${cls}`);
-      label.textContent = `#${r.line} ${r.tool}${r.amount ? ` ${r.amount}` : ""}`;
+      clearReplay();
+      if (r.rule) root.querySelector(`[data-rule="${r.rule}"]`)?.classList.add("hit");
+      const blocked = r.failed || r.decision === "BLOCKED";
+      const focus = blocked ? "blocked" : r.decision === "ALLOWED" ? "allowed" : "harness";
+      root.querySelector(`[data-step="${focus}"]`)?.classList.add(blocked ? "replay-bad" : "replay");
+      if (r.decision === "ALLOWED") root.querySelector('[data-step="usdc"]')?.classList.add("replay");
+      $("#flow-status").textContent = `RECEIPT ${r.line}/${rows.length} · ${r.tool}${r.amount ? ` ${r.amount}` : ""}`;
+      $("#flow-explain").textContent = r.failed
+        ? `Check failed: ${r.failedCheck ?? "verification"}.`
+        : r.decision === "ALLOWED"
+          ? `ALLOWED${r.amount ? ` · ${r.amount}` : ""}.`
+          : `${r.decision}${r.rule ? ` · ${r.rule}` : ""}${r.ruleDetail ? ` — ${r.ruleDetail}` : ""}.`;
       if (r.decision in n) n[r.decision as keyof typeof n]++;
       ctx.tick({ ...n });
       if (jump && (r.decision === "BLOCKED" || r.failed)) { jump = false; $("#flow-jump").classList.remove("on"); speed = 1; $("#flow-speed").textContent = "1×"; }
-      await sleep(fast ? 20 : 260);
-      // to Solana: program block if configured, else memo block; offline receipts fade out
-      if (r.anchorTx) {
-        await move(center(subBox(cfg ? 1 : 3)), 200 / sp);
-      } else {
-        label.textContent = `#${r.line} offline`;
-        await move({ x: ST.sol.x + 30, y: MID }, 160 / sp);
-        tok.setAttribute("opacity", "0.25");
-        await sleep(fast ? 10 : 60);
-      }
-      tok.setAttribute("opacity", "1");
-      await move({ x: center(ST.page).x, y: MID }, 180 / sp);
-      label.textContent = r.failed ? `#${r.line} ✗ TAMPERED` : `#${r.line} ✓ verified`;
-      await sleep(fast ? 10 : 120);
+      await sleep(fast ? 40 : 280);
     }
-    tok.setAttribute("opacity", "0");
+    clearReplay();
     $("#flow-status").textContent = stopReq ? "STOPPED" : `REPLAYED ${rows.length} RECEIPTS`;
-    svg.querySelectorAll(".t-rule").forEach((el) => el.classList.remove("hit"));
     ctx.onActive(null); ctx.tick(null);
     replaying = false; stopReq = false;
     $("#flow-play").textContent = "Replay the run";
@@ -308,13 +351,41 @@ export function initFlow(root: HTMLElement, ctx: FlowCtx) {
 
   root.addEventListener("click", (ev) => {
     const t = ev.target as Element;
-    if (t.closest("#flow-play")) return void replay();
+    if (t.closest("#flow-play")) { void replay(); return; }
     if (t.closest("#flow-speed")) { speed = speed === 1 ? 3 : 1; $("#flow-speed").textContent = `${speed}×`; return; }
     if (t.closest("#flow-jump")) { jump = true; $("#flow-jump").classList.add("on"); if (!replaying) void replay(); return; }
+    if (t.closest("#flow-walk")) { nextWalk(); return; }
+    if (t.closest("a")) return;
+    const stepped = t.closest<HTMLElement>("[data-step]");
+    if (stepped?.dataset.step) { focusStep(stepped.dataset.step, true); return; }
     const k = t.closest("[data-explain]")?.getAttribute("data-explain");
     if (k && EXPLAIN[k]) $("#flow-explain").textContent = EXPLAIN[k];
   });
-  if (ctx.reducedMotion) { $("#flow-play").setAttribute("hidden", ""); $("#flow-speed").setAttribute("hidden", ""); $("#flow-jump").setAttribute("hidden", ""); root.classList.add("static"); }
+  root.addEventListener("pointerover", (ev) => {
+    if (replaying || step >= 0) return;
+    const t = ev.target as Element;
+    const stepped = t.closest<HTMLElement>("[data-step]");
+    if (stepped?.dataset.step && STEP_BY_ID[stepped.dataset.step]) {
+      $("#flow-explain").textContent = STEP_BY_ID[stepped.dataset.step].explain;
+      return;
+    }
+    const k = t.closest("[data-explain]")?.getAttribute("data-explain");
+    if (k && EXPLAIN[k]) $("#flow-explain").textContent = EXPLAIN[k];
+  });
+  window.addEventListener("keydown", (ev) => {
+    if (ev.key !== "ArrowRight" || ev.altKey || ev.metaKey || ev.ctrlKey || ev.repeat) return;
+    const tag = (ev.target as HTMLElement | null)?.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (ev.target as HTMLElement | null)?.isContentEditable) return;
+    ev.preventDefault();
+    nextWalk();
+  });
+  window.addEventListener("resize", () => { if (step >= 0) paintWalk(); });
+  if (ctx.reducedMotion) {
+    $("#flow-play").hidden = true;
+    $("#flow-speed").hidden = true;
+    $("#flow-jump").hidden = true;
+    root.classList.add("static");
+  }
 
   void (async () => { [cfg, mode] = await Promise.all([programCfg(), payMode()]); draw(); void liveChecks(); })();
   return { update() { if (!replaying) draw(); void liveChecks(); } };

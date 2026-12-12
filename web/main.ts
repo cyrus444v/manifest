@@ -66,6 +66,10 @@ let rows: Row[] = [];
 let attestCheck: Check | null = null;
 let quoteChecks: QuoteCheck[] | null = null; // "Verify hardware quote »" results
 let quoteBusy = false;
+let countsPlayed = false;
+let countGen = 0;
+let painted = false;
+let verifyingAll = false;
 let scenes: Record<string, string> = {}; // inbox folder -> model that made the calls (data/scenes.json, optional)
 const COMPROMISED = "scene2_compromised";
 
@@ -315,6 +319,8 @@ function what(e: Envelope) {
 }
 
 function render() {
+  if (painted) document.body.classList.add("settled");
+  painted = true;
   // attestation panel
   const a = attestation;
   $("#attestation").innerHTML = !a
@@ -332,7 +338,7 @@ function render() {
          ${a.treasury_owner ? `<dt>treasury</dt><dd>owned by this same key: it signs receipts AND is the only key that can move funds (<a href="https://explorer.solana.com/address/${esc(a.treasury_owner)}?cluster=devnet" target="_blank">wallet ↗</a>)</dd>` : ""}
          <dt>registration</dt><dd>pending: devnet verifier has no Intel TDX policy yet</dd></dl>
          <div class="dim">${esc(a.note)}</div>
-         <div class="quote-box"><button id="verify-quote" ${quoteBusy ? "disabled" : ""}>${quoteBusy ? "Checking quote…" : "Verify hardware quote"}</button>
+         <div class="quote-box"><button id="verify-quote" class="${quoteBusy ? "scanning" : ""}" ${quoteBusy ? "disabled" : ""}>${quoteBusy ? "Checking quote…" : "Verify hardware quote"}</button>
            ${(quoteChecks ?? []).map((c) => `<div class="check ${c.status}">${ICON[c.status]} <b>${esc(c.name)}</b>: ${esc(c.detail)}</div>`).join("")}
            <div class="check skip">${ICON.skip} On-chain registration pending: Solana devnet has no TDX allowlist yet; verify_tdx_quote will do the Intel check on-chain once enabled.</div></div>`
       : `<span class="badge genuine">ATTESTED · ${esc(a.enclave_mode)}</span>
@@ -346,11 +352,35 @@ function render() {
   const n = { ALLOWED: 0, BLOCKED: 0, HELD: 0 } as Record<Decision, number>;
   rows.forEach((r) => r.env && n[r.env.receipt.decision]++);
   const bad = rows.filter((r) => r.checks.some((c) => c.status === "fail"));
+  const intact = rows.length - bad.length;
+  countGen++;
+  const gen = countGen;
+  const animateCounts = rows.length > 0 && !countsPlayed && !reducedMotion;
+  if (rows.length > 0) countsPlayed = true;
+  const shown = (v: number) => (animateCounts ? 0 : v);
   $("#counters").innerHTML = `
-    <div class="counter allowed"><b>${n.ALLOWED}</b> ALLOWED</div>
-    <div class="counter blocked"><b>${n.BLOCKED}</b> BLOCKED</div>
-    <div class="counter held"><b>${n.HELD}</b> HELD <small>for human approval, not paid</small></div>
-    <div class="counter ${bad.length ? "tamper" : "intact"}"><b>${rows.length - bad.length}/${rows.length}</b> receipts intact</div>`;
+    <div class="counter allowed" style="--i:0"><b>${shown(n.ALLOWED)}</b> ALLOWED</div>
+    <div class="counter blocked" style="--i:1"><b>${shown(n.BLOCKED)}</b> BLOCKED</div>
+    <div class="counter held" style="--i:2"><b>${shown(n.HELD)}</b> HELD <small>for human approval, not paid</small></div>
+    <div class="counter ${bad.length ? "tamper" : "intact"}" style="--i:3"><b>${shown(intact)}/${rows.length}</b> receipts intact</div>`;
+  if (animateCounts) {
+    const bits: [Element | null, number, string][] = [
+      [document.querySelector("#counters .allowed b"), n.ALLOWED, ""],
+      [document.querySelector("#counters .blocked b"), n.BLOCKED, ""],
+      [document.querySelector("#counters .held b"), n.HELD, ""],
+      [document.querySelector("#counters .intact b, #counters .tamper b"), intact, `/${rows.length}`],
+    ];
+    const t0 = performance.now();
+    const dur = 900;
+    const step = (now: number) => {
+      if (gen !== countGen) return;
+      const k = Math.min(1, (now - t0) / dur);
+      const e = 1 - Math.pow(1 - k, 3);
+      for (const [el, to, suf] of bits) if (el) el.textContent = `${Math.round(to * e)}${suf}`;
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
 
   const note = tamper ? `<div class="tamper-note">Simulated in your browser only. The published receipts and the Solana anchors are unchanged. <span>${esc(tamper.what)}</span></div>` : "";
   const tn = document.querySelector("#tamper-note");
@@ -455,7 +485,27 @@ document.addEventListener("click", (ev) => {
   const tb = t.closest<HTMLElement>("[data-tamper]");
   if (tb) tamperWith(tb.dataset.tamper as TamperKind);
   if (t.id === "tamper-reset") resetTamper();
-  if (t.id === "verify-all") void (async () => { for (let i = 0; i < rows.length; i++) { await verifyRow(i); await new Promise((r) => setTimeout(r, 150)); } })();
+  if (t.id === "verify-all") {
+    if (verifyingAll) return;
+    verifyingAll = true;
+    const btn = t as HTMLButtonElement;
+    const prev = btn.textContent;
+    btn.classList.add("scanning");
+    btn.disabled = true;
+    btn.textContent = "Verifying";
+    document.body.classList.add("quiet");
+    void (async () => {
+      try {
+        for (let i = 0; i < rows.length; i++) { await verifyRow(i); await new Promise((r) => setTimeout(r, 150)); }
+      } finally {
+        verifyingAll = false;
+        btn.classList.remove("scanning");
+        btn.disabled = false;
+        btn.textContent = prev;
+        document.body.classList.remove("quiet");
+      }
+    })();
+  }
 });
 
 void load();
@@ -474,6 +524,8 @@ const flow = initFlow($("#flow-root"), {
   attestation: () => attestation,
   onActive: (i) => { setHot(i); viz.highlight(i); },
   tick: (n) => {
+    countGen++;
+    countsPlayed = true;
     if (!n) { render(); return; }
     const set = (c: string, v: number) => { const b = document.querySelector(`#counters .counter.${c} b`); if (b) b.textContent = String(v); };
     set("allowed", n.ALLOWED); set("blocked", n.BLOCKED); set("held", n.HELD);
