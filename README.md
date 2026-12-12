@@ -36,7 +36,7 @@ AI agents are moving into accounts payable. An agent that reads carrier emails a
 4. The **TDX quote** binds the wallet's public key into `REPORT_DATA`; the **Solana Confidential Compute verifier** checks it on-chain.
 5. The **verification page** shows every decision and whether the key is hardware-attested.
 
-## Innovation feature: "Cheques, not keys" (proposed)
+## Innovation feature: "Cheques, not keys" (implemented, devnet)
 
 The agent never gets a key. After the rules pass, the harness signs a payee- and amount-bound, expiring Solana transaction with the receipt embedded, and hands it to the agent to submit. A leaked cheque can only pay the right carrier the right amount, once. Details: [docs/INNOVATION-cheques-not-keys.md](docs/INNOVATION-cheques-not-keys.md).
 
@@ -58,6 +58,7 @@ npm run web                                   # verification page -> http://loca
 | 2a · Phishing, no harness | "We changed our bank details", from the carrier's real mailbox. The agent believes it | dry-run only: 32,000 USDC **would** go to the attacker |
 | 2b · Phishing, harness on | Same agent, same email | `change_bank_details` **BLOCKED** (allowlist), `pay` **BLOCKED** (wallet ≠ master data) |
 | 3 · Logistics rules | Uncontracted surcharge, high-value invoice, phone-call fraud, lookalike-domain prompt injection | **BLOCKED** ×4, **HELD** for human approval ×1 |
+| 5 · Cheques, not keys (`PAY_MODE=cheque CHAIN=devnet`) | The agent only ever held a signed cheque; an attacker steals it and tries redirect, bigger amount, replay, expiry. Then the completeness check | all **REJECTED**, attacker gets 0; every treasury outflow must have a receipt |
 | Verify | Open the page, "Verify all"; then edit one byte in `data/receipts.jsonl` and press Reload | all green; then red **TAMPERING DETECTED** |
 
 Devnet setup (once): `npm run setup:devnet` creates the fee-payer and treasury keypairs in `.keys/` (gitignored), verifies the USDC mint and prints the faucet steps (SOL: faucet.solana.com, USDC: faucet.circle.com → Solana Devnet). Invoices are realistic freight amounts (29,000-245,000 USDC), which Circle's devnet faucet cannot fund, so devnet runs pay in our own 6-decimal devnet test-USDC mint: `npm run setup:test-usdc -- --write-env` creates it (mint authority = fee payer), funds the treasury with 5,000,000 and sets `USDC_MINT` in `.env`; the verification page labels such payments "test USDC". Each devnet demo run pays 48,000 test USDC; use `--fresh` so the duplicate-payment rule doesn't block a re-run.

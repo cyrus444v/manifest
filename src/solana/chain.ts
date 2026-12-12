@@ -7,6 +7,7 @@ import {
   createAssociatedTokenAccountIdempotentInstruction, createTransferCheckedInstruction, getAssociatedTokenAddressSync,
 } from "@solana/spl-token";
 import { readFileSync } from "node:fs";
+import bs58 from "bs58";
 import { memoFor, type Envelope } from "../receipts/receipts.ts";
 import type { Chain } from "../pipeline.ts";
 
@@ -65,6 +66,51 @@ export class DevnetChain implements Chain {
     return this.send([memoIx(memoFor(e))], [this.feePayer], "anchor");
   }
 
+  private payIxs(e: Envelope) {
+    const p = e.receipt.payment;
+    if (!p || e.receipt.decision !== "ALLOWED") throw new Error("cheque requires an ALLOWED pay receipt");
+    const recipient = new PublicKey(p.recipient);
+    const from = getAssociatedTokenAddressSync(this.mint, this.treasury.publicKey);
+    const to = getAssociatedTokenAddressSync(this.mint, recipient);
+    return [
+      createAssociatedTokenAccountIdempotentInstruction(this.feePayer.publicKey, to, recipient, this.mint),
+      createTransferCheckedInstruction(from, this.mint, to, this.treasury.publicKey, BigInt(p.amount_base_units), 6),
+      memoIx(memoFor(e)),
+    ];
+  }
+
+  /**
+   * "Cheques, not keys": the harness signs ONE payee- and amount-bound transaction
+   * (USDC transfer + receipt memo) against a recent blockhash, so it expires in
+   * ~60-90 s, and Solana rejects a second copy (single use). The agent gets only
+   * these signed bytes, never a key. Changing any byte breaks the signatures.
+   */
+  async issueCheque(e: Envelope): Promise<Cheque> {
+    const { blockhash, lastValidBlockHeight } = await withRetry(() => this.conn.getLatestBlockhash("confirmed"), "blockhash");
+    const tx = new Transaction({ feePayer: this.feePayer.publicKey, blockhash, lastValidBlockHeight }).add(...this.payIxs(e));
+    tx.sign(this.feePayer, this.treasury);
+    const p = e.receipt.payment!;
+    return {
+      version: 1,
+      tx_base64: tx.serialize().toString("base64"),
+      signature: bs58.encode(tx.signature!),
+      pays: { recipient: p.recipient, amount_usdc: p.amount_usdc, mint: p.mint },
+      receipt_hash: e.hash,
+      last_valid_block_height: lastValidBlockHeight,
+    };
+  }
+
+  /** What the agent does with a cheque: broadcast the signed bytes. No key needed. */
+  async submitCheque(c: Pick<Cheque, "tx_base64">): Promise<string> {
+    const sig = await this.conn.sendRawTransaction(Buffer.from(c.tx_base64, "base64"), { skipPreflight: false });
+    await this.conn.confirmTransaction(sig, "confirmed");
+    return sig;
+  }
+
+  get connection() {
+    return this.conn;
+  }
+
   pay(e: Envelope) {
     const p = e.receipt.payment;
     if (!p || e.receipt.decision !== "ALLOWED") throw new Error("pay() requires an ALLOWED pay receipt");
@@ -82,3 +128,12 @@ export class DevnetChain implements Chain {
     );
   }
 }
+
+export type Cheque = {
+  version: 1;
+  tx_base64: string; // fully signed tx: ATA-idempotent + USDC transferChecked + receipt memo
+  signature: string; // tx id, known before submission
+  pays: { recipient: string; amount_usdc: string; mint: string };
+  receipt_hash: string;
+  last_valid_block_height: number; // expiry
+};

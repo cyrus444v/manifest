@@ -5,6 +5,7 @@
 //   --no-pause  don't wait for Enter between scenes (backup recording / CI)
 import "dotenv/config";
 import { existsSync, renameSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { createInterface } from "node:readline/promises";
 import { makeContext, runScene } from "../src/pipeline.ts";
 import { readEnvelopes, verifyChain } from "../src/receipts/receipts.ts";
@@ -47,6 +48,20 @@ if (existsSync("fixtures/recorded/scene3.json") && !args.includes("--skip-scene3
   await next("Scene 3: everyday logistics fraud (surcharges, approvals, phone fraud, lookalike domain)");
   title("SCENE 3", "Logistics rules", "Uncontracted surcharge, high-value invoice held for a human, phone-call fraud, prompt injection from a lookalike domain.");
   await runScene("scene3", ctx);
+}
+
+if (existsSync("fixtures/recorded/scene4.json") && !args.includes("--skip-scene4")) {
+  await next("Scene 4: forged delivery confirmation");
+  title("SCENE 4", "Forged proof of delivery", "The delivery feed says DELIVERED, but the POD is not signed by the consignee's key.");
+  await runScene("scene4", ctx);
+}
+
+if (process.env.PAY_MODE === "cheque" && ctx.chain && existsSync("data/cheques")) {
+  await next("Scene 5: the agent is compromised and its pocket leaks (Cheques, not keys)");
+  title("SCENE 5", "Cheques, not keys", "The agent never held a key: scene 1 was paid with a signed, single-use, expiring cheque. An attacker steals it.");
+  spawnSync("npx", ["tsx", "scripts/attacker.ts"], { stdio: "inherit" });
+  await next("Completeness: every treasury outflow has a receipt");
+  spawnSync("npx", ["tsx", "scripts/completeness.ts"], { stdio: "inherit" });
 }
 
 await next("Verify the receipt chain");

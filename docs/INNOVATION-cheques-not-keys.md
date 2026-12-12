@@ -1,6 +1,6 @@
 # Innovation feature: "Cheques, not keys"
 
-**Status:** proposed (needs team OK) · **Task:** T7 in `TASKS.md` · **Author:** Vladimir (idea) + Claude (write-up)
+**Status:** implemented (T7), verified on devnet · **Task:** T7 in `TASKS.md` · **Author:** Vladimir (idea) + Claude (write-up)
 
 > One line for the judges: *we built credentials that are safe to hand to a compromised agent, and moved everything except the rules and the signature out of the enclave.*
 
@@ -76,7 +76,20 @@ The agent is fooled and **actually hands the cheque to the attacker**. On screen
 
 Closing line: *"The agent was fooled, the credentials leaked, and it doesn't matter. Here is the proof on-chain. Check it yourself."*
 
-## 7. Implementation plan (~1–1.5 h, most pieces exist)
+## 7. What is implemented (T7)
+
+Run: `PAY_MODE=cheque CHAIN=devnet npm run demo -- --fresh` (scene 5), or step by step:
+```sh
+PAY_MODE=cheque CHAIN=devnet npm run agent -- scene1   # harness issues cheque -> data/cheques/INV-NL-2041.json, agent submits it
+npx tsx scripts/attacker.ts                            # stolen cheque: redirect / raise amount / replay / expiry
+npx tsx scripts/completeness.ts                        # every outgoing treasury transfer must carry a receipt memo
+```
+- `DevnetChain.issueCheque()` signs ONE tx (ATA-idempotent + USDC `transferChecked` + receipt memo) against a recent blockhash; `submitCheque()` is the agent's side: broadcast bytes, no key. The receipt's `payment_tx` is the cheque's tx id, known before submission.
+- Verified on devnet: redirect and amount change -> `signature verification failure`; replay -> `already processed`; after ~60 s -> `blockhash not found` (expired). Attacker USDC stays 0.
+- Completeness check flagged a real gap: a manual 10 USDC operator transfer (funding the TDX VM) has no receipt. That is the point: with one attested key as treasury owner, such a transfer could not exist.
+- Not yet: one key. The cheque is signed by the fee-payer + treasury keys held by the harness process; the TDX-attested receipt key (T10) is a separate key. Next step: make the attested key the treasury owner and fee payer. In replay mode the cheque submission is done by the pipeline on the agent's behalf (the `submit_payment` tool for a live model is not wired yet).
+
+## 8. Original implementation plan
 
 1. **One key.** Treasury owner = fee payer = receipt signer = the harness key generated in memory inside the TDX VM (mock: local key with red MOCK badge). Today these are three key files on a laptop; that gap matters for attestation anyway.
 2. **Split `DevnetChain.pay`** (`src/solana/chain.ts`) into `issueCheque(envelope) → base64 signed tx` (harness side) and `submitCheque(b64)` (agent side, plain RPC `sendRawTransaction` + confirm).

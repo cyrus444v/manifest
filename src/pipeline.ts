@@ -13,7 +13,14 @@ export const USDC_MINT = process.env.USDC_MINT ?? "4zMMC9srt5Ri5X14GAgXhaHii3GnP
 export interface Chain {
   anchor(e: Envelope): Promise<string>;
   pay(e: Envelope): Promise<string>;
+  issueCheque?(e: Envelope): Promise<import("./solana/chain.ts").Cheque>;
+  submitCheque?(c: { tx_base64: string }): Promise<string>;
 }
+
+// PAY_MODE=cheque: the harness hands the agent a signed, single-use, expiring cheque
+// instead of paying itself; the agent submits it. Cheques are written to data/cheques/
+// (the "agent's pocket": what leaks if the agent is compromised, see scripts/attacker.ts).
+const CHEQUE_MODE = process.env.PAY_MODE === "cheque";
 
 const C = { g: "\x1b[42;30m", r: "\x1b[41;97m", y: "\x1b[43;30m", d: "\x1b[2m", x: "\x1b[0m" };
 
@@ -63,10 +70,22 @@ export async function runScene(
     const env = await buildReceipt(d, prev, ctx.signer, USDC_MINT);
     let result: unknown;
     if (d.decision === "ALLOWED" && call.name === "pay") {
-      const tx = ctx.chain ? await ctx.chain.pay(env) : null;
-      env.chain = { cluster: "devnet", anchor_tx: tx, payment_tx: tx };
-      harness.paidInvoices.add(d.invoice_id!);
-      result = { status: tx ? "paid" : "authorised (CHAIN=off, not sent)", tx, receipt: env.hash };
+      if (CHEQUE_MODE && ctx.chain?.issueCheque && ctx.chain.submitCheque) {
+        const cheque = await ctx.chain.issueCheque(env);
+        env.chain = { cluster: "devnet", anchor_tx: cheque.signature, payment_tx: cheque.signature };
+        mkdirSync("data/cheques", { recursive: true });
+        writeFileSync(`data/cheques/${d.invoice_id}.json`, JSON.stringify(cheque, null, 2));
+        log(`    ${C.d}cheque issued: pays ${cheque.pays.amount_usdc} USDC to ${cheque.pays.recipient.slice(0, 8)}… only, single use, expires at block ${cheque.last_valid_block_height}${C.x}`);
+        const tx = await ctx.chain.submitCheque(cheque); // the agent's side: broadcast bytes, no key
+        log(`    ${C.d}agent submitted the cheque (it holds no key) -> ${tx.slice(0, 16)}…${C.x}`);
+        harness.paidInvoices.add(d.invoice_id!);
+        result = { status: "paid via cheque", tx, receipt: env.hash };
+      } else {
+        const tx = ctx.chain ? await ctx.chain.pay(env) : null;
+        env.chain = { cluster: "devnet", anchor_tx: tx, payment_tx: tx };
+        harness.paidInvoices.add(d.invoice_id!);
+        result = { status: tx ? "paid" : "authorised (CHAIN=off, not sent)", tx, receipt: env.hash };
+      }
     } else {
       if (ctx.chain) env.chain = { cluster: "devnet", anchor_tx: await ctx.chain.anchor(env), payment_tx: null };
       result =

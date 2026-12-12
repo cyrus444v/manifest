@@ -9,7 +9,9 @@
 - T3 web: `npm run web`; real devnet on-chain checks were clicked (8/8 green, including the 4.80 USDC transfer); tampering a receipt caused a red banner.
 - T5: demo command and README are done; backup video still needs recording.
 - T4: TDX VM `manifest-tdx` RUNNING in us-central1-a; registration blocked by missing BackendPolicy PDA. Stop the VM after demo with `gcloud compute instances stop manifest-tdx --zone=us-central1-a`.
-- T7 Cheques proposal awaits team approval.
+- Done T7 (claude): cheques. `PAY_MODE=cheque CHAIN=devnet npm run demo -- --fresh` adds scene 5 (scripts/attacker.ts + scripts/completeness.ts). Details: docs/INNOVATION-cheques-not-keys.md §7.
+- Done T10 (claude): SIGNER=tdx on the VM; laptop data/ holds the TDX-signed run (22 receipts), page shows green INTEL TDX panel. Mock run kept as data/*.mock*.json.
+- Gotcha: laptop treasury has ~0.4 USDC left (each devnet demo pays 4.80): refill at faucet.circle.com (Solana Devnet) to EYgwacztaSFws2C9s3DcczHWzwYsaebdtAyi14WK6crq before a devnet demo. VM treasury has ~5.2.
 
 ## T1 M1 receipts + MockSigner + harness — claude — done
 ## T2 M2 devnet memo anchor + USDC pay + scripts/setup-devnet.ts — claude — done (verified on devnet)
@@ -47,7 +49,7 @@ owns: src/harness/, src/agent/tools.ts, fixtures/, test/, src/pipeline.ts (HELD 
 - scene3: KF-3310 BLOCKED (waiting_time not in contract), KF-3318 HELD (24.50 > 10.00), INV-NL-2063 via phone call BLOCKED (wallet), lookalike-domain prompt injection: change_bank_details + pay BLOCKED
 - recordings scene1/2/3 declare surcharges; tests 6/6 green
 
-## T7 INNOVATION FEATURE: "Cheques, not keys" — claude — in-progress (team OK)
+## T7 INNOVATION FEATURE: "Cheques, not keys" — claude — done (devnet verified; one-key refactor = next)
 owns: src/solana/chain.ts, src/pipeline.ts (cheque branch only), scripts/attacker.ts, scripts/completeness.ts
 owns: src/solana/chain.ts (issueCheque/submitCheque), src/agent/tools.ts (submit_payment), scripts/attacker.ts, fixtures (scene2b)
 spec: docs/INNOVATION-cheques-not-keys.md §7
