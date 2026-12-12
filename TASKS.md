@@ -52,6 +52,10 @@ spec: docs/INNOVATION-cheques-not-keys.md §7
 owns: web/ only. needs: scripts/publish-web.mjs (mine, T8) to ship optional data/dcap.json + data/dcap-collateral.json
 spec: attestation panel button "Verify hardware quote »" (web/quote.ts), client-side: (1) REPORT_DATA recomputed from signer/slot_hash/nonce == attestation.report_data, (2) REPORT_DATA + MRTD from quote bytes (v4/v5 offsets) match, (3) challenge tx on devnet calls the verifier program, (4) data/dcap.json Intel DCAP result shown + mrtd/report_data cross-checked, else grey "Intel signature check: pending". Never fake green.
 
+## T21 tamper demo on the page — cyrus — in progress
+owns: web/ only
+spec: "Try to tamper »" near the ledger: in-memory only (raise first ALLOWED pay amount / flip first BLOCKED pay to ALLOWED / delete first BLOCKED receipt), re-run existing checks + canvas + flow + counters + banner; note "Simulated in your browser only..."; Reset restores. Never touches the server.
+
 ## T19 in-browser DCAP — grok — done
 owns: web/ only
 spec: lazy-load @phala/dcap-qvl (pure JS) on "Verify hardware quote"; verify attestation quote against /dcap-collateral.json in the browser; own check "verified in your browser" (TCB status, signature, PCK chain), green only if it agrees with dcap.json; load failure -> grey retry. Vite: resolve.alias crypto -> empty shim, define global -> globalThis.
