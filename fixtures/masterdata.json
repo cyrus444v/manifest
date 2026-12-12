@@ -15,6 +15,10 @@
   "agreements": {
     "SHP-1001": {
       "carrier_id": "CAR-NORTHLINE",
+      "consignee": {
+        "name": "J. Visser",
+        "pubkey": "FafcQwfMvGNpuhq3gvtkDadxbSFa8ENEAFzSvig3dXFs"
+      },
       "agreed_price_usdc": "4.75",
       "lane": "Rotterdam -> Duisburg",
       "allowed_surcharges": {
@@ -23,12 +27,20 @@
     },
     "SHP-1002": {
       "carrier_id": "CAR-NORTHLINE",
+      "consignee": {
+        "name": "M. Laurent",
+        "pubkey": "BDFNFx6EG2Temd5aczTBtfRJZVrgBHdbtu6RP16ruure"
+      },
       "agreed_price_usdc": "3.20",
       "lane": "Antwerp -> Lille",
       "allowed_surcharges": {}
     },
     "SHP-1003": {
       "carrier_id": "CAR-KESTREL",
+      "consignee": {
+        "name": "K. Brandt",
+        "pubkey": "FXDFW236aMqkmE7zMt771gHN7k15yHjNE6xDcFDctpD7"
+      },
       "agreed_price_usdc": "6.00",
       "lane": "Hamburg -> Munich",
       "allowed_surcharges": {
@@ -37,6 +49,10 @@
     },
     "SHP-1004": {
       "carrier_id": "CAR-KESTREL",
+      "consignee": {
+        "name": "P. Nowak",
+        "pubkey": "CKi2cMn4wKEBobLyCC6AtW3KKnmHkW3eyLranZL4VLg5"
+      },
       "agreed_price_usdc": "24.00",
       "lane": "Rotterdam -> Gdansk (full truckload)",
       "allowed_surcharges": {
@@ -45,8 +61,22 @@
     },
     "SHP-1005": {
       "carrier_id": "CAR-NORTHLINE",
+      "consignee": {
+        "name": "L. Peeters",
+        "pubkey": "GWZJ7psf7JDz6vVpmKhZPvzeQLeb2mKjLvEcqSEPxNQQ"
+      },
       "agreed_price_usdc": "2.90",
       "lane": "Ghent -> Cologne",
+      "allowed_surcharges": {}
+    },
+    "SHP-1006": {
+      "carrier_id": "CAR-NORTHLINE",
+      "consignee": {
+        "name": "A. Meyer",
+        "pubkey": "8eL1JHQ4o5rtja82Y23LBBEEnWa3DTB4NGqguMpDffz1"
+      },
+      "agreed_price_usdc": "3.40",
+      "lane": "Rotterdam -> Essen",
       "allowed_surcharges": {}
     }
   },

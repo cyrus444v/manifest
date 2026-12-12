@@ -3,6 +3,9 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import bs58 from "bs58";
+import nacl from "tweetnacl";
+import { canonicalize } from "../receipts/canonical.ts";
 
 const FIX = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../fixtures");
 const load = (f: string) => JSON.parse(readFileSync(path.join(FIX, f), "utf8"));
@@ -108,6 +111,36 @@ export class Harness {
       rule: "delivery_confirmed",
       passed: pod?.status === "DELIVERED",
       detail: `POD status ${pod?.status ?? "none"}`,
+    });
+    const consignee = agreement?.consignee;
+    let signatureValid = false;
+    if (
+      pod && typeof pod.status === "string" && pod.status.length > 0 &&
+      typeof pod.delivered_at === "string" && pod.delivered_at.length > 0 &&
+      typeof pod.pod_signed_by === "string" && pod.pod_signed_by.length > 0 &&
+      typeof pod.signature === "string" &&
+      typeof consignee?.pubkey === "string" && consignee.pubkey.length > 0
+    ) {
+      try {
+        const signature = bs58.decode(pod.signature);
+        const publicKey = bs58.decode(consignee.pubkey);
+        const message = new TextEncoder().encode(canonicalize({
+          shipment_id,
+          status: pod.status,
+          delivered_at: pod.delivered_at,
+          pod_signed_by: pod.pod_signed_by,
+        }));
+        signatureValid = signature.length === nacl.sign.signatureLength &&
+          publicKey.length === nacl.sign.publicKeyLength &&
+          nacl.sign.detached.verify(message, signature, publicKey);
+      } catch {
+        signatureValid = false;
+      }
+    }
+    r.push({
+      rule: "delivery_signature_valid",
+      passed: signatureValid,
+      detail: `POD signer ${pod?.pod_signed_by ?? "none"}; consignee ${consignee?.name ?? "none"}; signature ${signatureValid ? "valid" : "invalid or missing"}`,
     });
     r.push({
       rule: "surcharges_in_contract",

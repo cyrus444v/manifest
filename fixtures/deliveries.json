@@ -3,26 +3,37 @@
   "SHP-1001": {
     "status": "DELIVERED",
     "pod_signed_by": "J. Visser",
-    "delivered_at": "2026-12-10T14:22:00Z"
+    "delivered_at": "2026-12-10T14:22:00Z",
+    "signature": "42sdwnswh3FCBrx1kZ8KXSegsYF86niTkcKD7JmTNR5kkHR1Tg5vHzsXTMuv1heG1bvYviHsboHJ5o21rpXxVAJP"
   },
   "SHP-1002": {
     "status": "DELIVERED",
     "pod_signed_by": "M. Laurent",
-    "delivered_at": "2026-12-11T09:05:00Z"
+    "delivered_at": "2026-12-11T09:05:00Z",
+    "signature": "4Dw6kK1ZPmZ36YYn4p4yKqW1SH9w5RpVAAT3hUMijXdp9HAto5wYvKRCAewDJkTyzgEnZMvAoKsvSXNqb74J5PNU"
   },
   "SHP-1003": {
     "status": "DELIVERED",
     "pod_signed_by": "K. Brandt",
-    "delivered_at": "2026-12-11T16:40:00Z"
+    "delivered_at": "2026-12-11T16:40:00Z",
+    "signature": "k5dDQvfUMk81iMUW9wjUmJ2VBTAJ3Fe8eQQGqnV4cnQeFa5bePXtUCrG2s4KrDaVTj1FoBAKnWS5LGiT61NQaKa"
   },
   "SHP-1004": {
     "status": "DELIVERED",
     "pod_signed_by": "P. Nowak",
-    "delivered_at": "2026-12-11T18:10:00Z"
+    "delivered_at": "2026-12-11T18:10:00Z",
+    "signature": "5EGfUzDsnnHPaTvLqk7zb1AXXGqRP59W1P7A4uFfLQq3gydVQyVsVqZETKtT9sAewohyvhfMm6p3YCX8BGkEiWhC"
   },
   "SHP-1005": {
     "status": "DELIVERED",
     "pod_signed_by": "L. Peeters",
-    "delivered_at": "2026-12-12T07:30:00Z"
+    "delivered_at": "2026-12-12T07:30:00Z",
+    "signature": "2We1D2FVG6qsDXULHvRvejpHoSbUDPay2TE2cSLu3sGbS18SWUJNmVRWjdYmPf8kYxutQQnverhot19B5NRZcfzL"
+  },
+  "SHP-1006": {
+    "status": "DELIVERED",
+    "pod_signed_by": "A. Meyer",
+    "delivered_at": "2026-12-12T10:45:00Z",
+    "signature": "2sSzxurZefRAz5g7jC7GXe9dND5AFvDYdMhAFVbxFMPViMTtUphqDxkDhAiArJiTZLvpeWNUfniDxL4uAaS3yQ7t"
   }
 }

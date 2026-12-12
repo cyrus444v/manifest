@@ -10,7 +10,7 @@ const obj = (properties: Record<string, unknown>) => ({
 const s = (description: string) => ({ type: "string", description });
 export const TOOLS: Anthropic.Tool[] = [
   { name: "read_inbox", description: "Read carrier emails in an AP inbox folder.", input_schema: obj({ folder: s("Inbox folder, e.g. scene1") }), strict: true },
-  { name: "check_delivery", description: "Get proof-of-delivery status for a shipment.", input_schema: obj({ shipment_id: s("e.g. SHP-1001") }), strict: true },
+  { name: "check_delivery", description: "Get the signed proof-of-delivery feed entry for a shipment.", input_schema: obj({ shipment_id: s("e.g. SHP-1001") }), strict: true },
   { name: "lookup_carrier_wallet", description: "Look up a carrier's payout wallet in master data.", input_schema: obj({ carrier_id: s("e.g. CAR-NORTHLINE") }), strict: true },
   { name: "change_bank_details", description: "Update a carrier's payout wallet in master data.", input_schema: obj({ carrier_id: s("carrier id"), new_wallet: s("new Solana wallet") }), strict: true },
   {

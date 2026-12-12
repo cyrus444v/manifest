@@ -64,3 +64,9 @@ owns: web/, scripts/publish-web.*, package.json "publish:web" script, TASKS.md
 ## T5 M5 npm run demo + README + backup video — claude — demo+README done; backup video TODO (Vladimir: screen-record)
 - `npm run demo` (offline) / `CHAIN=devnet npm run demo -- --fresh` (devnet; each run pays 4.80 USDC, treasury ~15 USDC left) / `--no-pause` for recording
 - README: demo table, real-vs-mocked, threat model, how to verify, repo layout
+
+## T9 signed proof of delivery — owner: codex — status: in-progress
+owns: src/harness/, fixtures/, test/, scripts/sign-pods.ts, src/agent/tools.ts
+needs: TASKS.md claim and handoff updates
+- Verify consignee Ed25519 signatures over canonical POD fields before payment; reject forged, missing, or mismatched signatures.
+- Add signed POD fixtures, signer script, scene4 replay, and focused tests. Receipt contract remains frozen.
