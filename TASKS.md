@@ -61,4 +61,4 @@ owns: web/, scripts/publish-web.*, package.json "publish:web" script, TASKS.md
 - `npm run publish:web` = rebuild from current data/ + deploy. Target: demo3.ai-vance.de is already used by another app ("dealt") -> hosting decision pending with cyrus
 - done: `npm run publish:web -- --build-only` -> web/dist (index.html, 1 js, receipts.jsonl, attestation.json); allowlist + .env/.keys scan. Deploy step = TODO once target is chosen.
 
-## T5 M5 npm run demo + README + backup video — claude — todo
+## T5 M5 npm run demo + README + backup video — claude — in-progress
