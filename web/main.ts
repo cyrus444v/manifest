@@ -5,6 +5,7 @@ import nacl from "tweetnacl";
 import bs58 from "bs58";
 import { canonicalize } from "../src/receipts/canonical.ts";
 import { accountExists, fetchTx } from "./chain.ts";
+import { createChainViz } from "./chainviz.ts";
 import master from "../fixtures/masterdata.json";
 
 const RPC: string = import.meta.env.VITE_RPC_URL ?? "https://api.devnet.solana.com";
@@ -283,10 +284,10 @@ function render() {
     : rows.map((r, i) => {
         const failed = r.checks.some((c) => c.status === "fail");
         const pills = r.checks.map((c) => `<span class="pill ${c.status}" title="${esc(c.detail)}">${ICON[c.status]} ${esc(c.name)}</span>`).join("");
-        if (!r.env) return `<tr class="bad"><td>${r.line}</td><td colspan="4">${chip("INVALID")} unreadable line</td><td>${pills}</td><td></td></tr>`;
+        if (!r.env) return `<tr data-row="${i}" class="bad"><td>${r.line}</td><td colspan="4">${chip("INVALID")} unreadable line</td><td>${pills}</td><td></td></tr>`;
         const e = r.env;
         const tx = e.chain?.anchor_tx;
-        const main = `<tr class="${failed ? "bad" : ""} ${e.receipt.decision.toLowerCase()}-row">
+        const main = `<tr data-row="${i}" class="${failed ? "bad" : ""} ${e.receipt.decision.toLowerCase()}-row">
           <td>${r.line}</td>
           <td class="dim">${esc(new Date(e.receipt.ts).toLocaleTimeString())}</td>
           <td>${chip(e.receipt.decision)}</td>
@@ -303,7 +304,38 @@ function render() {
           : "";
         return main + detail;
       }).join("");
+  syncViz();
 }
+
+// ---- presentation only: living-chain canvas, row hover link, scroll reveal ----
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let hotRow: number | null = null;
+function setHot(i: number | null) {
+  if (hotRow === i) return;
+  document.querySelector(`#rows tr[data-row="${hotRow}"]`)?.classList.remove("hot");
+  hotRow = i;
+  document.querySelector(`#rows tr[data-row="${i}"]`)?.classList.add("hot");
+}
+const viz = createChainViz($("#viz") as HTMLCanvasElement, { reducedMotion, onHover: (i) => setHot(i) });
+function syncViz() {
+  viz.setNodes(rows.map((r) => {
+    const d = r.env?.receipt.decision ?? "INVALID";
+    const amt = r.env?.receipt.tool === "pay" ? ` · ${fmtAmt(r.env.receipt.payment?.amount_usdc ?? r.env.receipt.args.amount_usdc)}` : "";
+    return { decision: d, broken: r.checks.some((c) => c.status === "fail"), label: `#${r.line} ${r.env?.receipt.tool ?? "?"} // ${d}${amt}` };
+  }));
+  const bad = rows.filter((r) => r.checks.some((c) => c.status === "fail")).length;
+  $("#hud-count").style.color = bad ? "#ff4d4d" : "";
+  $("#hud-count").textContent = rows.length ? `${rows.length} RECEIPTS${bad ? ` · ${bad} BROKEN` : " · INTACT"}` : "EMPTY";
+  if (hotRow !== null) document.querySelector(`#rows tr[data-row="${hotRow}"]`)?.classList.add("hot");
+}
+document.addEventListener("mouseover", (ev) => {
+  const tr = (ev.target as HTMLElement).closest<HTMLElement>("#rows tr[data-row]");
+  viz.highlight(tr ? Number(tr.dataset.row) : null);
+});
+if ("IntersectionObserver" in window && !reducedMotion) {
+  const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && (e.target.classList.add("in"), io.unobserve(e.target))), { threshold: 0.08 });
+  document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
+} else document.querySelectorAll(".reveal").forEach((el) => el.classList.add("in"));
 
 document.addEventListener("click", (ev) => {
   const t = ev.target as HTMLElement;
