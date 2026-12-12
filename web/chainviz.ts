@@ -7,7 +7,7 @@ type P = { x: number; y: number; s: number; z: number };
 const COLOR: Record<VizNode["decision"], string> = { ALLOWED: "61,220,132", BLOCKED: "255,77,77", HELD: "232,197,106", INVALID: "255,42,42" };
 const BROKEN = "255,42,42";
 
-export function createChainViz(canvas: HTMLCanvasElement, opts: { onHover(i: number | null): void; reducedMotion: boolean }): Viz {
+export function createChainViz(canvas: HTMLCanvasElement, opts: { onHover(i: number | null): void; onClick(i: number): void; reducedMotion: boolean }): Viz {
   const ctx = canvas.getContext("2d")!;
   let nodes: VizNode[] = [];
   let seeds: { a: number; b: number; c: number }[] = [];
@@ -128,14 +128,20 @@ export function createChainViz(canvas: HTMLCanvasElement, opts: { onHover(i: num
   const onVis = () => (document.hidden ? stop() : start());
   document.addEventListener("visibilitychange", onVis);
 
-  const onMove = (e: MouseEvent) => {
+  const pick = (e: MouseEvent) => {
     const r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
-    let best: number | null = null, bd = 16 * 16;
+    let best: number | null = null, bd = 22 * 22;
     proj.forEach((p, i) => { const d = (p.x - mx) ** 2 + (p.y - my) ** 2; if (d < bd) { bd = d; best = i; } });
+    return best;
+  };
+  const onMove = (e: MouseEvent) => {
+    const best = pick(e);
     if (best !== hover) { hover = best; canvas.style.cursor = best === null ? "" : "pointer"; opts.onHover(best); if (opts.reducedMotion) draw(0); }
   };
+  const onClick = (e: MouseEvent) => { const i = pick(e); if (i !== null) opts.onClick(i); };
   const onLeave = () => { if (hover !== null) { hover = null; opts.onHover(null); if (opts.reducedMotion) draw(0); } };
   canvas.addEventListener("mousemove", onMove);
+  canvas.addEventListener("click", onClick);
   canvas.addEventListener("mouseleave", onLeave);
   resize(); start();
 
@@ -147,6 +153,6 @@ export function createChainViz(canvas: HTMLCanvasElement, opts: { onHover(i: num
       if (opts.reducedMotion) draw(0);
     },
     highlight(i) { outside = i; if (opts.reducedMotion) draw(0); },
-    destroy() { stop(); ro.disconnect(); document.removeEventListener("visibilitychange", onVis); canvas.removeEventListener("mousemove", onMove); canvas.removeEventListener("mouseleave", onLeave); },
+    destroy() { stop(); ro.disconnect(); document.removeEventListener("visibilitychange", onVis); canvas.removeEventListener("mousemove", onMove); canvas.removeEventListener("click", onClick); canvas.removeEventListener("mouseleave", onLeave); },
   };
 }

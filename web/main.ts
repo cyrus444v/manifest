@@ -425,7 +425,7 @@ function render() {
             ${tx ? `<a target="_blank" rel="noopener" href="https://explorer.solana.com/tx/${encodeURIComponent(tx)}?cluster=devnet">Explorer ↗</a>` : ""}</td>
         </tr>`;
         const detail = openRows.has(i)
-          ? `<tr class="detail"><td></td><td colspan="6">${r.checks.map((c) => `<div class="check ${c.status}">${ICON[c.status]} <b>${esc(c.name)}</b>: ${esc(c.detail)}</div>`).join("")}
+          ? `<tr class="detail" data-detail="${i}"><td></td><td colspan="6">${r.checks.map((c) => `<div class="check ${c.status}">${ICON[c.status]} <b>${esc(c.name)}</b>: ${esc(c.detail)}</div>`).join("")}
              ${attestCheck ? `<div class="check ${attestCheck.status}">${ICON[attestCheck.status]} <b>attestation</b>: ${esc(attestCheck.detail)}</div>` : ""}
              <div class="dim">receipt ${esc(e.receipt.receipt_id)} · hash <code>${esc(e.hash)}</code></div></td></tr>`
           : "";
@@ -444,7 +444,15 @@ function setHot(i: number | null) {
   hotRow = i;
   document.querySelector(`#rows tr[data-row="${i}"]`)?.classList.add("hot");
 }
-const viz = createChainViz($("#viz") as HTMLCanvasElement, { reducedMotion, onHover: (i) => setHot(i) });
+function openReceipt(i: number) {
+  if (!rows[i]) return;
+  openRows.add(i);
+  setHot(i);
+  render();
+  const el = document.querySelector(`#rows tr[data-detail="${i}"]`) ?? document.querySelector(`#rows tr[data-row="${i}"]`);
+  el?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "center" });
+}
+const viz = createChainViz($("#viz") as HTMLCanvasElement, { reducedMotion, onHover: (i) => setHot(i), onClick: openReceipt });
 function syncViz() {
   viz.setNodes(rows.map((r) => {
     const d = r.env?.receipt.decision ?? "INVALID";
