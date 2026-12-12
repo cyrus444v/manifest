@@ -11,7 +11,7 @@
 - T4: TDX VM `manifest-tdx` RUNNING in us-central1-a; registration blocked by missing BackendPolicy PDA. Stop the VM after demo with `gcloud compute instances stop manifest-tdx --zone=us-central1-a`.
 - Done T7 (claude): cheques. `PAY_MODE=cheque CHAIN=devnet npm run demo -- --fresh` adds scene 5 (scripts/attacker.ts + scripts/completeness.ts). Details: docs/INNOVATION-cheques-not-keys.md §7.
 - Done T10 (claude): SIGNER=tdx on the VM; laptop data/ holds the TDX-signed run (22 receipts), page shows green INTEL TDX panel. Mock run kept as data/*.mock*.json.
-- Gotcha: laptop treasury has ~0.4 USDC left (each devnet demo pays 4.80): refill at faucet.circle.com (Solana Devnet) to EYgwacztaSFws2C9s3DcczHWzwYsaebdtAyi14WK6crq before a devnet demo. VM treasury has ~5.2.
+- Gotcha: after T11 amounts are x10,000, so Circle USDC is not enough: run `npm run setup:test-usdc -- --write-env` before any devnet run (laptop and VM). The TDX run in laptop data/ predates T11 (old 4.80 amounts).
 
 ## T1 M1 receipts + MockSigner + harness — claude — done
 ## T2 M2 devnet memo anchor + USDC pay + scripts/setup-devnet.ts — claude — done (verified on devnet)
