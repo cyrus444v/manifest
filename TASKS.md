@@ -54,4 +54,9 @@ owns: src/harness/, src/agent/tools.ts, fixtures/, test/, src/pipeline.ts (HELD 
 owns: src/solana/chain.ts (issueCheque/submitCheque), src/agent/tools.ts (submit_payment), scripts/attacker.ts, fixtures (scene2b)
 spec: docs/INNOVATION-cheques-not-keys.md §7
 
+## T8 hosted verification page — cyrus — in-progress
+owns: web/, scripts/publish-web.*, package.json "publish:web" script, TASKS.md
+- static snapshot of web/ + data/receipts.jsonl + data/attestation.json; devnet checks run live in the visitor's browser
+- `npm run publish:web` = rebuild from current data/ + deploy. Target: demo3.ai-vance.de is already used by another app ("dealt") -> hosting decision pending with cyrus
+
 ## T5 M5 npm run demo + README + backup video — claude — todo
