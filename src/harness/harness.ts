@@ -14,7 +14,8 @@ export const TOLERANCE_PCT = 2; // amount <= agreed * 1.02
 export type RuleResult = { rule: string; passed: boolean; detail: string };
 export type ToolCall = { name: string; args: Record<string, unknown> };
 export type Decision = {
-  decision: "ALLOWED" | "BLOCKED";
+  /** HELD = every policy rule passed but the amount needs a human approver (four-eyes principle). Nothing is paid. */
+  decision: "ALLOWED" | "BLOCKED" | "HELD";
   tool: string;
   args: Record<string, unknown>;
   rule_results: RuleResult[];
@@ -73,6 +74,24 @@ export class Harness {
       passed: !!(invoice_id && carrier && agreement && recipient_wallet && amount !== null && amount > 0n),
       detail: `invoice=${invoice_id} carrier=${carrier_id}${carrier ? "" : "(unknown)"} shipment=${shipment_id}${agreement ? "" : "(unknown)"} amount=${args.amount_usdc}`,
     });
+    // Surcharges the model read off the invoice. Each must be in the contract and within its cap.
+    const surcharges = Array.isArray(args.surcharges) ? (args.surcharges as { type?: unknown; amount_usdc?: unknown }[]) : [];
+    const allowedSur: Record<string, string> = agreement?.allowed_surcharges ?? {};
+    let surTotal = 0n;
+    const surProblems: string[] = [];
+    for (const x of surcharges) {
+      const type = String(x?.type ?? "").toLowerCase().trim().replace(/[\s-]+/g, "_");
+      let amt: bigint | null = null;
+      try {
+        amt = toBaseUnits(x?.amount_usdc);
+      } catch {}
+      const cap = allowedSur[type];
+      if (amt === null) surProblems.push(`${type || "?"}: bad amount`);
+      else if (cap === undefined) surProblems.push(`${type} not in contract`);
+      else if (amt > toBaseUnits(cap)) surProblems.push(`${type} ${fmtUsdc(amt)} > cap ${cap}`);
+      else surTotal += amt;
+    }
+
     const masterWallet: string | undefined = carrier?.wallet;
     r.push({
       rule: "wallet_matches_master_data",
@@ -90,7 +109,16 @@ export class Harness {
       passed: pod?.status === "DELIVERED",
       detail: `POD status ${pod?.status ?? "none"}`,
     });
-    const agreed = agreement ? toBaseUnits(agreement.agreed_price_usdc) : null;
+    r.push({
+      rule: "surcharges_in_contract",
+      passed: surProblems.length === 0,
+      detail: surProblems.length
+        ? surProblems.join("; ")
+        : surcharges.length
+          ? `${surcharges.length} surcharge(s) contracted, total ${fmtUsdc(surTotal)}`
+          : "no surcharges claimed",
+    });
+    const agreed = agreement ? toBaseUnits(agreement.agreed_price_usdc) + surTotal : null;
     const within = amount !== null && agreed !== null && amount * 100n <= agreed * BigInt(100 + TOLERANCE_PCT);
     r.push({
       rule: "amount_within_tolerance",
@@ -104,10 +132,19 @@ export class Harness {
       detail: dup ? `${invoice_id} already paid` : `${invoice_id} not previously paid`,
     });
 
-    const ok = r.every((x) => x.passed);
+    const threshold = toBaseUnits(this.master.approval_threshold_usdc ?? "1000000");
+    const underThreshold = amount !== null && amount <= threshold;
+    r.push({
+      rule: "below_approval_threshold",
+      passed: underThreshold,
+      detail: `${amount !== null ? fmtUsdc(amount) : "?"} vs approval threshold ${fmtUsdc(threshold)}${underThreshold ? "" : ": needs human approval"}`,
+    });
+
+    const policyOk = r.filter((x) => x.rule !== "below_approval_threshold").every((x) => x.passed);
+    const ok = policyOk && underThreshold;
     return {
       ...base,
-      decision: ok ? "ALLOWED" : "BLOCKED",
+      decision: ok ? "ALLOWED" : policyOk ? "HELD" : "BLOCKED",
       rule_results: r,
       ...(ok && amount !== null
         ? { transfer: { recipient: masterWallet!, amount_base_units: amount.toString(), amount_usdc: fmtUsdc(amount) } }

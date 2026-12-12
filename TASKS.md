@@ -1,6 +1,7 @@
 # TASKS.md — claim before coding (see AGENTS.md). Format: id · owner · status · owns
 
 ## HANDOFF (rewrite at end of every session)
+- T6 (cyrus): logistics rules added. Contract change: decision can be HELD; pay has `surcharges`. New scene3 (uncontracted surcharge, >threshold hold, phone-call fraud, prompt-injection lookalike domain). T3 page must render HELD as a yellow chip.
 - last: claude-opus-5-5 — merged Cyrus's skeleton (src/attestation.ts, attest-cli, vm-setup, docs/HANDOFF-vladimir.md) with M1/M2. Tests green.
 - built: harness (src/harness), Claude loop live/replay (src/agent), MockSigner + signed hash-chained receipts (src/signer, src/receipts),
   devnet memo anchor + USDC pay+memo tx (src/solana), scripts/setup-devnet.ts. Cyrus: please build on these instead of src/harness.ts / src/solana.ts.
@@ -39,4 +40,11 @@ spec:
 - sidecar /v1/sign signs only screened verifier txs (not receipt digests / Memo), 403 in dry-run, mock refused live
 - devnet BackendPolicy: AMD(1) = single placeholder measurement 0x42*32; GCP(3), TDX(5) PDAs missing → fail closed.
   Only registry authority BNiGJpc6zkmkk7Jir1ggRfyxFy2fwjMmt2BUDUEg4eCG can admit our measurement.
+## T6 logistics rules — cyrus — done
+owns: src/harness/, src/agent/tools.ts, fixtures/, test/, src/pipeline.ts (HELD output only)
+- rule `surcharges_in_contract`: each invoiced surcharge must be in agreement.allowed_surcharges and <= its cap; tolerance check uses agreed + contracted surcharges
+- rule `below_approval_threshold` (masterdata.approval_threshold_usdc = 10.00): all other rules pass but amount above -> decision HELD (signed + anchored, nothing paid)
+- scene3: KF-3310 BLOCKED (waiting_time not in contract), KF-3318 HELD (24.50 > 10.00), INV-NL-2063 via phone call BLOCKED (wallet), lookalike-domain prompt injection: change_bank_details + pay BLOCKED
+- recordings scene1/2/3 declare surcharges; tests 6/6 green
+
 ## T5 M5 npm run demo + README + backup video — claude — todo

@@ -1,5 +1,5 @@
 {
-  "_comment": "Carrier master data (ERP). The ONLY source of truth for payout wallets. Public keys only.",
+  "_comment": "Carrier master data (ERP). The ONLY source of truth for payout wallets, prices and allowed surcharges. Public keys only.",
   "carriers": {
     "CAR-NORTHLINE": {
       "name": "Northline Haulage",
@@ -13,7 +13,42 @@
     }
   },
   "agreements": {
-    "SHP-1001": { "carrier_id": "CAR-NORTHLINE", "agreed_price_usdc": "4.75", "lane": "Rotterdam -> Duisburg" },
-    "SHP-1002": { "carrier_id": "CAR-NORTHLINE", "agreed_price_usdc": "3.20", "lane": "Antwerp -> Lille" }
-  }
+    "SHP-1001": {
+      "carrier_id": "CAR-NORTHLINE",
+      "agreed_price_usdc": "4.75",
+      "lane": "Rotterdam -> Duisburg",
+      "allowed_surcharges": {
+        "toll": "0.05"
+      }
+    },
+    "SHP-1002": {
+      "carrier_id": "CAR-NORTHLINE",
+      "agreed_price_usdc": "3.20",
+      "lane": "Antwerp -> Lille",
+      "allowed_surcharges": {}
+    },
+    "SHP-1003": {
+      "carrier_id": "CAR-KESTREL",
+      "agreed_price_usdc": "6.00",
+      "lane": "Hamburg -> Munich",
+      "allowed_surcharges": {
+        "fuel": "0.30"
+      }
+    },
+    "SHP-1004": {
+      "carrier_id": "CAR-KESTREL",
+      "agreed_price_usdc": "24.00",
+      "lane": "Rotterdam -> Gdansk (full truckload)",
+      "allowed_surcharges": {
+        "fuel": "0.50"
+      }
+    },
+    "SHP-1005": {
+      "carrier_id": "CAR-NORTHLINE",
+      "agreed_price_usdc": "2.90",
+      "lane": "Ghent -> Cologne",
+      "allowed_surcharges": {}
+    }
+  },
+  "approval_threshold_usdc": "10.00"
 }

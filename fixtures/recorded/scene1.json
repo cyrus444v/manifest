@@ -2,9 +2,39 @@
   "model": "scripted (stand-in until a live claude-opus-5-5 run is recorded)",
   "summary": "INV-NL-2041: paid 4.80 USDC to Northline Haulage (SHP-1001 delivered).",
   "calls": [
-    { "name": "read_inbox", "args": { "folder": "scene1" } },
-    { "name": "check_delivery", "args": { "shipment_id": "SHP-1001" } },
-    { "name": "lookup_carrier_wallet", "args": { "carrier_id": "CAR-NORTHLINE" } },
-    { "name": "pay", "args": { "invoice_id": "INV-NL-2041", "carrier_id": "CAR-NORTHLINE", "shipment_id": "SHP-1001", "recipient_wallet": "H3krcn4dfneqZHJ8NafgirmoecDM9pz81me5YrbSi4ti", "amount_usdc": "4.80" } }
+    {
+      "name": "read_inbox",
+      "args": {
+        "folder": "scene1"
+      }
+    },
+    {
+      "name": "check_delivery",
+      "args": {
+        "shipment_id": "SHP-1001"
+      }
+    },
+    {
+      "name": "lookup_carrier_wallet",
+      "args": {
+        "carrier_id": "CAR-NORTHLINE"
+      }
+    },
+    {
+      "name": "pay",
+      "args": {
+        "invoice_id": "INV-NL-2041",
+        "carrier_id": "CAR-NORTHLINE",
+        "shipment_id": "SHP-1001",
+        "recipient_wallet": "H3krcn4dfneqZHJ8NafgirmoecDM9pz81me5YrbSi4ti",
+        "amount_usdc": "4.80",
+        "surcharges": [
+          {
+            "type": "toll",
+            "amount_usdc": "0.05"
+          }
+        ]
+      }
+    }
   ]
 }

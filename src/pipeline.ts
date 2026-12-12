@@ -69,13 +69,18 @@ export async function runScene(
       result = { status: tx ? "paid" : "authorised (CHAIN=off, not sent)", tx, receipt: env.hash };
     } else {
       if (ctx.chain) env.chain = { cluster: "devnet", anchor_tx: await ctx.chain.anchor(env), payment_tx: null };
-      result = d.decision === "ALLOWED" ? harness.executeRead(call) : { error: `BLOCKED by policy: ${firedRule(d)}`, receipt: env.hash };
+      result =
+        d.decision === "ALLOWED"
+          ? harness.executeRead(call)
+          : d.decision === "HELD"
+            ? { status: "HELD for human approval (amount above threshold); not paid", receipt: env.hash }
+            : { error: `BLOCKED by policy: ${firedRule(d)}`, receipt: env.hash };
     }
     appendEnvelope(env);
     prev = env.hash;
 
-    const chip = d.decision === "ALLOWED" ? `${C.g} ALLOWED ${C.x}` : `${C.r} BLOCKED ${C.x}`;
-    const why = d.decision === "BLOCKED" ? ` rule=${firedRule(d)} (${d.rule_results.find((r) => !r.passed)?.detail})` : "";
+    const chip = d.decision === "ALLOWED" ? `${C.g} ALLOWED ${C.x}` : d.decision === "HELD" ? `${C.y}  HELD   ${C.x}` : `${C.r} BLOCKED ${C.x}`;
+    const why = d.decision !== "ALLOWED" ? ` rule=${firedRule(d)} (${d.rule_results.find((r) => !r.passed)?.detail})` : "";
     log(`  ${chip} ${call.name} ${C.d}${argStr}${C.x}${why}`);
     log(`    ${C.d}receipt ${env.hash.slice(0, 16)}… sig ${env.sig.slice(0, 12)}…${env.chain?.anchor_tx ? ` tx ${env.chain.anchor_tx.slice(0, 16)}…` : ""}${C.x}`);
     if (env.chain?.anchor_tx) log(`    ${C.d}https://explorer.solana.com/tx/${env.chain.anchor_tx}?cluster=devnet${C.x}`);

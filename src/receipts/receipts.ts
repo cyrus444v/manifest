@@ -18,7 +18,7 @@ export type ReceiptBody = {
   version: 1;
   receipt_id: string;
   ts: string;
-  decision: "ALLOWED" | "BLOCKED";
+  decision: "ALLOWED" | "BLOCKED" | "HELD";
   tool: string;
   args: Record<string, unknown>;
   rule_results: { rule: string; passed: boolean; detail: string }[];

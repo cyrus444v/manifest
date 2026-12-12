@@ -1,5 +1,28 @@
 {
   "_comment": "Proof-of-delivery feed (TMS). check_delivery reads this.",
-  "SHP-1001": { "status": "DELIVERED", "pod_signed_by": "J. Visser", "delivered_at": "2026-12-10T14:22:00Z" },
-  "SHP-1002": { "status": "DELIVERED", "pod_signed_by": "M. Laurent", "delivered_at": "2026-12-11T09:05:00Z" }
+  "SHP-1001": {
+    "status": "DELIVERED",
+    "pod_signed_by": "J. Visser",
+    "delivered_at": "2026-12-10T14:22:00Z"
+  },
+  "SHP-1002": {
+    "status": "DELIVERED",
+    "pod_signed_by": "M. Laurent",
+    "delivered_at": "2026-12-11T09:05:00Z"
+  },
+  "SHP-1003": {
+    "status": "DELIVERED",
+    "pod_signed_by": "K. Brandt",
+    "delivered_at": "2026-12-11T16:40:00Z"
+  },
+  "SHP-1004": {
+    "status": "DELIVERED",
+    "pod_signed_by": "P. Nowak",
+    "delivered_at": "2026-12-11T18:10:00Z"
+  },
+  "SHP-1005": {
+    "status": "DELIVERED",
+    "pod_signed_by": "L. Peeters",
+    "delivered_at": "2026-12-12T07:30:00Z"
+  }
 }

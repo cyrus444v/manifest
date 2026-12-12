@@ -32,14 +32,14 @@ web/           verification page (Vite, vanilla TS)
 fixtures/      seeded emails, master data, recorded runs
 data/          runtime output: receipts.jsonl, attestation.json (gitignored)
 ```
-Commands: `npm test` · `npm run agent -- scene1|scene2 [--harness-off]` · `npm run verify` · `npm run web` · `npm run demo`
+Commands: `npm test` · `npm run agent -- scene1|scene2|scene3 [--harness-off]` · `npm run verify` · `npm run web` · `npm run demo`
 
 ## FROZEN contract: data/receipts.jsonl (one Envelope per line)
 ```ts
 type Envelope = {
   receipt: {               // ← this object is what gets hashed
     version: 1; receipt_id: string; ts: string;
-    decision: "ALLOWED" | "BLOCKED"; tool: string; args: object;
+    decision: "ALLOWED" | "BLOCKED" | "HELD"; tool: string; args: object;   // HELD = all rules passed, amount above threshold -> human approval, nothing paid
     rule_results: { rule: string; passed: boolean; detail: string }[];
     invoice_id: string | null; carrier_id: string | null;
     prev_receipt_hash: string;          // hex; first = "0"*64
@@ -55,5 +55,6 @@ type Envelope = {
 - `canonicalize` = recursively sorted keys, no whitespace: `src/receipts/canonical.ts` (browser-safe; import it, don't copy).
 - On-chain memo (SPL Memo program `MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr`): `manifest:v1:<hash>:<sig>`.
   For ALLOWED pay, the same tx also holds the USDC transfer; `payment_tx == anchor_tx`.
-- "Rule that fired" = first `rule_results` entry with `passed:false`.
+- "Rule that fired" = first `rule_results` entry with `passed:false` (for HELD that is `below_approval_threshold`).
+- `pay` args include `surcharges: {type, amount_usdc}[]` (may be absent in old receipts). Agreements in fixtures/masterdata.json carry `allowed_surcharges`; top-level `approval_threshold_usdc`.
 - `data/attestation.json` = `src/signer/types.ts#Attestation`. `mock:true` ⇒ every UI shows a red **MOCK ATTESTATION** badge.

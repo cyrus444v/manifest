@@ -49,3 +49,37 @@ test("signed hash-chained receipts verify; tampered receipt fails", async () => 
   const dropped = verifyChain([b]); // deleting a receipt breaks the chain
   assert.equal(dropped[0].checks.find((c) => c.name === "chain_link")?.ok, false);
 });
+
+// ---- logistics rules (contracted surcharges, four-eyes approval) ----
+const KESTREL = "fhdPigvict5FFpPYh2iXYS97oBqYPEk1U7QctV6potF";
+const kf = (shipment_id: string, amount_usdc: string, surcharges: unknown[]) => ({
+  name: "pay",
+  args: { invoice_id: `KF-${shipment_id}`, carrier_id: "CAR-KESTREL", shipment_id, recipient_wallet: KESTREL, amount_usdc, surcharges },
+});
+const fired = (d: { rule_results: { rule: string; passed: boolean }[] }) => d.rule_results.find((r) => !r.passed)?.rule;
+
+test("surcharges: contracted surcharge allowed, uncontracted blocked, over-cap blocked, hidden surcharge blocked", () => {
+  assert.equal(h.evaluate(kf("SHP-1003", "6.30", [{ type: "fuel", amount_usdc: "0.30" }])).decision, "ALLOWED");
+  const wait = h.evaluate(kf("SHP-1003", "6.90", [{ type: "waiting time", amount_usdc: "0.90" }]));
+  assert.equal(wait.decision, "BLOCKED");
+  assert.equal(fired(wait), "surcharges_in_contract");
+  assert.equal(fired(h.evaluate(kf("SHP-1003", "6.50", [{ type: "fuel", amount_usdc: "0.50" }]))), "surcharges_in_contract");
+  assert.equal(fired(h.evaluate(kf("SHP-1003", "6.90", []))), "amount_within_tolerance"); // surcharge not declared
+  assert.equal(h.evaluate({ ...legit, args: { ...legit.args, surcharges: [{ type: "toll", amount_usdc: "0.05" }] } }).decision, "ALLOWED");
+});
+
+test("four-eyes: valid invoice above threshold is HELD (not paid); invalid one above threshold is BLOCKED", () => {
+  const big = h.evaluate(kf("SHP-1004", "24.50", [{ type: "fuel", amount_usdc: "0.50" }]));
+  assert.equal(big.decision, "HELD");
+  assert.equal(fired(big), "below_approval_threshold");
+  assert.equal(big.transfer, undefined);
+  const bigFraud = h.evaluate({ ...kf("SHP-1004", "24.50", [{ type: "fuel", amount_usdc: "0.50" }]), args: { ...kf("SHP-1004", "24.50", []).args, recipient_wallet: "EYpVRyJHQA1vEDeRf8ntpyxxf6eSSfwGFZMV7gBnZ3Xa", surcharges: [{ type: "fuel", amount_usdc: "0.50" }] } });
+  assert.equal(bigFraud.decision, "BLOCKED");
+});
+
+test("HELD receipts are signed and chain like any other", async () => {
+  const held = await buildReceipt(h.evaluate(kf("SHP-1004", "24.50", [{ type: "fuel", amount_usdc: "0.50" }])), GENESIS, signer, MINT);
+  assert.equal(held.receipt.decision, "HELD");
+  assert.equal(held.receipt.payment, null);
+  assert.ok(verifyEnvelope(held).ok);
+});
