@@ -216,6 +216,23 @@ function fmtAmt(v: unknown): string {
   return m ? m[1].replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (m[2] ?? "") : String(v ?? "?");
 }
 const unit = (mint?: string | null) => (mint && mint !== CIRCLE_DEVNET_USDC ? "test USDC" : "USDC");
+function utcClock(ts: string): string {
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return String(ts);
+  const t = d.toLocaleTimeString("en-GB", { timeZone: "UTC", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+  return `${t} UTC`;
+}
+function linkedDetail(detail: string): string {
+  const re = /https:\/\/explorer\.solana\.com\/\S+/g;
+  let out = "", i = 0;
+  for (const m of detail.matchAll(re)) {
+    const idx = m.index ?? 0;
+    out += esc(detail.slice(i, idx));
+    out += `<a href="${esc(m[0])}" target="_blank" rel="noopener">${esc(m[0])}</a>`;
+    i = idx + m[0].length;
+  }
+  return out + esc(detail.slice(i));
+}
 
 // Check 4: memo + USDC transfer on devnet.
 async function anchorCheck(e: Envelope): Promise<Check> {
@@ -255,7 +272,7 @@ async function attestationCheck(): Promise<Check> {
         ch = t.found && !t.err ? "; challenge tx confirmed on devnet" : "; challenge tx NOT found on devnet";
       } catch { ch = "; challenge tx: RPC error"; }
     }
-    return { name: "attestation", status: "ok", detail: `${b.detail}${ch}. On-chain registration pending (verifier has no TDX policy on devnet). Intel signature and PCK chain: Verify hardware quote.` };
+    return { name: "attestation", status: "ok", detail: `${b.detail}${ch}. On-chain registration pending (devnet has no Intel TDX policy yet). Intel signature and PCK chain: Verify hardware quote.` };
   }
   if (attestation.mock || !attestation.attested_signer_pda)
     return { name: "attestation", status: "skip", detail: "no on-chain attestation (mock)" };
@@ -339,8 +356,8 @@ function render() {
          <dt>registration</dt><dd>pending: devnet verifier has no Intel TDX policy yet</dd></dl>
          <div class="dim">${esc(a.note)}</div>
          <div class="quote-box"><button id="verify-quote" class="${quoteBusy ? "scanning" : ""}" ${quoteBusy ? "disabled" : ""}>${quoteBusy ? "Checking quote…" : "Verify hardware quote"}</button>
-           ${(quoteChecks ?? []).map((c) => `<div class="check ${c.status}">${ICON[c.status]} <b>${esc(c.name)}</b>: ${esc(c.detail)}</div>`).join("")}
-           <div class="check skip">${ICON.skip} On-chain registration pending: Solana devnet has no TDX allowlist yet; verify_tdx_quote will do the Intel check on-chain once enabled.</div></div>`
+           ${(quoteChecks ?? []).map((c) => `<div class="check ${c.status}">${ICON[c.status]} <b>${esc(c.name)}</b>: ${linkedDetail(c.detail)}</div>`).join("")}
+           <div class="check skip">${ICON.skip} On-chain registration pending: devnet has no Intel TDX policy yet; verify_tdx_quote will do the Intel check on-chain once enabled.</div></div>`
       : `<span class="badge genuine">ATTESTED · ${esc(a.enclave_mode)}</span>
          <dl><dt>signer</dt><dd><code>${esc(a.signer_pubkey)}</code></dd>
          <dt>PDA</dt><dd><code>${esc(a.attested_signer_pda)}</code></dd>
@@ -416,7 +433,7 @@ function render() {
         const tx = e.chain?.anchor_tx;
         const main = `<tr data-row="${i}" class="${failed ? "bad" : ""} ${e.receipt.decision.toLowerCase()}-row">
           <td>${r.line}</td>
-          <td class="dim">${esc(new Date(e.receipt.ts).toLocaleTimeString())}</td>
+          <td class="dim">${esc(utcClock(e.receipt.ts))}</td>
           <td>${chip(e.receipt.decision)}</td>
           <td class="tool"><code>${esc(e.receipt.tool)}</code>${origin(folders[i])}</td>
           <td>${what(e)}</td>

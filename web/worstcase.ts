@@ -53,7 +53,8 @@ export async function renderWorstCase(el: HTMLElement, master: Master, receipts:
 
 function draw(el: HTMLElement, master: Master, w: ReturnType<typeof worstCase>, bal: number | null, bonds: Record<string, { amount_usdc: string }> | null) {
   const opts = { bonds };
-  const pct = bal ? ` (${((w.total / bal) * 100).toFixed(1)}% of the ${fmt(bal)} USDC treasury)` : "";
+  const band = w.total * 1.02;
+  const pct = bal ? ` (${((band / bal) * 100).toFixed(1)}% of the ${fmt(bal)} USDC treasury)` : "";
   const bondLine = opts.bonds
     ? Object.entries(w.perCarrier).map(([c, x]) => {
         const b = n(opts.bonds?.[c]?.amount_usdc);
@@ -62,10 +63,10 @@ function draw(el: HTMLElement, master: Master, w: ReturnType<typeof worstCase>, 
     : "";
   el.innerHTML = `
     <div class="eyebrow">WORST CASE TODAY // if the AI agent were fully compromised</div>
-    <div style="font-size:1.6em;margin:6px 0"><b>${fmt(w.total)} USDC</b><span class="dim">${esc(pct)}</span></div>
+    <div style="font-size:1.6em;margin:6px 0"><b>${fmt(band)} USDC</b><span class="dim">${esc(pct)}</span></div>
     <ul class="dim" style="margin:0;padding-left:18px;line-height:1.6">
       <li>recipients: only the ${w.carriers} carriers' master-data wallets; any other wallet is BLOCKED</li>
-      <li>${w.auto.length} open agreement(s), each capped at agreed price + allowed surcharges: ${w.auto.map((o) => `${o.id} ${fmt(o.cap)}`).join(", ") || "none"}</li>
+      <li>${w.auto.length} open agreement(s), each capped at (agreed price + allowed surcharges) x 1.02: ${w.auto.map((o) => `${o.id} ${fmt(o.cap * 1.02)}`).join(", ") || "none"}</li>
       ${w.held.length ? `<li>above ${fmt(w.threshold)} USDC: held for a human, never auto-paid (${w.held.map((o) => `${o.id} ${fmt(o.cap)}`).join(", ")})</li>` : ""}
       <li>${w.paid} shipment(s) already paid: cannot be paid twice</li>
       <li>enforced by the harness inside Intel TDX (CHAIN=devnet) or on-chain by the Manifest program (CHAIN=program); a stolen TDX key alone in devnet mode is not covered by this bound</li>

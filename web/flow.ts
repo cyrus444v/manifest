@@ -23,9 +23,9 @@ const EXPLAIN: Record<string, string> = {
   inbox: "INBOX // Emails and phone transcripts are attacker-controlled input: phishing, fake bank details, prompt injection.",
   agent: "AGENT // Claude reads the inbox and can only PROPOSE tool calls. It can be fooled, so nothing it says is trusted.",
   harness: "HARNESS // Deterministic rules (no LLM) decide every proposed call; the signer key signs each decision as a hash-chained receipt.",
-  cc: "CONFIDENTIAL COMPUTE // The verifier program records that the signing key was generated inside an attested Intel TDX VM.",
-  prog: "MANIFEST PROGRAM // Re-checks signature, hash chain, payee, amount cap and double pay on-chain, and stores the chain head.",
-  vault: "VAULT // Funds sit in a program-owned account: no person holds a key that can move them.",
+  cc: "The verifier issued an on-chain challenge (slot hash plus nonce) that the TDX quote binds into REPORT_DATA. On-chain registration follows once devnet has a TDX policy.",
+  prog: "In CHAIN=program mode it re-checks signature, hash chain, payee, amount cap and double pay on-chain, and stores the chain head.",
+  vault: "This run pays from a treasury owned by the TDX-attested key.",
   memo: "MEMO + USDC // Each receipt hash+signature is written on devnet; for allowed payments the USDC transfer is in the same transaction.",
   page: "THIS PAGE // Your browser recomputes every hash, signature and chain link and reads devnet itself. No trust in our server.",
 };
@@ -77,14 +77,14 @@ const STEPS: Step[] = [
   { id: "agent", kicker: "04 · model", title: "AI agent", body: "Proposes tool calls only. It never holds the signer key.", explain: "The agent only proposes tool calls. It never holds the keys.", goto: "ledger", cls: "" },
   { id: "master", kicker: "side · input", title: "Master data", body: "Carriers, wallets and contracts. Fed into the harness. The model cannot rewrite them.", explain: "Master data — carriers, wallets, contracts — is an input to the harness.", goto: "ledger", cls: "side" },
   { id: "harness", kicker: "05 · decide", title: "Harness rules", body: "Ten deterministic rules. No model in the decision. Price band is amount_within_tolerance, ±2%. Dashed chips are the live-inbox checks: email_auth, and invoice_from_carrier_domain. They are not in this scripted file.", explain: "The harness allows or blocks with tool_allowlist, wallet_matches_master_data, surcharges_in_contract, amount_within_tolerance (±2%), no_duplicate_payment, and the other fixed rules. A live inbox can also record email_auth and block a pay with invoice_from_carrier_domain. This published run replayed scripted calls.", goto: "ledger", cls: "" },
-  { id: "allowed", kicker: "06 · pass", title: "ALLOWED", body: "Every rule passed. A payment may be sent.", explain: "ALLOWED means every harness rule passed.", goto: "ledger", cls: "path-ok" },
-  { id: "blocked", kicker: "06 · stop", title: "BLOCKED", body: "A rule failed. Nothing is paid.", explain: "BLOCKED means a harness rule failed. Nothing is paid.", goto: "ledger", cls: "path-bad" },
-  { id: "usdc", kicker: "from ALLOWED", title: "USDC on devnet", body: "Only an allowed pay moves USDC. A blocked call pays nothing.", explain: "USDC moves on Solana devnet only for an ALLOWED payment.", goto: "verify", cls: "path-ok" },
-  { id: "receipt", kicker: "07 · sign", title: "Signed receipt", body: "The attestation panel below says whether this key is hardware-backed.", explain: "Each decision is a signed receipt. On the published run the key was generated inside an Intel TDX VM and bound in the quote REPORT_DATA. On-chain registration is pending.", goto: "verify", cls: "" },
-  { id: "chain", kicker: "08 · chain", title: "Hash-chained receipts.jsonl", body: "Each hash covers this receipt and the previous hash.", explain: "Receipts are hash-chained in receipts.jsonl. Change one byte and the next link fails.", goto: "how", cls: "" },
-  { id: "solana", kicker: "09 · anchor", title: "Solana devnet", body: "Memo manifest:v1:<hash>:<sig> on the anchor transaction.", explain: "The anchor transaction's memo is manifest:v1:<hash>:<sig> on Solana devnet.", goto: "verify", cls: "" },
-  { id: "page", kicker: "10 · here", title: "This verifier page", body: "Recomputes the signature, the chain and the devnet transaction in your browser.", explain: "This page recomputes signatures, the chain and the devnet transaction. It does not ask you to trust the server.", goto: "verify", cls: "" },
-  { id: "recheck", kicker: "11 · anyone", title: "Anyone re-checks", body: "Signatures, chain, the devnet transaction, and the TDX quote via @phala/dcap-qvl. The published DCAP result is UpToDate. AttestedSignerAccount is still pending.", explain: "Anyone can re-check the signature, the chain, the devnet transaction and the TDX quote in the browser. Intel DCAP runs through open-source @phala/dcap-qvl. The published result is UpToDate. On-chain key registration is pending.", goto: "verify", cls: "" },
+  { id: "allowed", kicker: "06 · pass", title: "ALLOWED", body: "Every rule passed. For a pay, USDC may be sent.", explain: "ALLOWED means every harness rule passed inside the VM. For a pay, USDC may be sent.", goto: "ledger", cls: "path-ok" },
+  { id: "blocked", kicker: "06 · stop", title: "BLOCKED", body: "A rule failed. Nothing is paid.", explain: "BLOCKED means a harness rule failed inside the VM. The receipt is still signed. Nothing is paid.", goto: "ledger", cls: "path-bad" },
+  { id: "held", kicker: "06 · hold", title: "HELD", body: "HELD · all rules pass but the amount is above 100,000 USDC. A human must approve; nothing is paid.", explain: "HELD means all rules pass but the amount is above 100,000 USDC. A human must approve. Nothing is paid.", goto: "ledger", cls: "side" },
+  { id: "receipt", kicker: "07 · sign", title: "Signed receipt", body: "The attestation panel below says whether this key is hardware-backed.", explain: "Each decision is signed inside the VM before any devnet transaction. On the published run the key was generated inside an Intel TDX VM and bound in the quote REPORT_DATA. On-chain registration is pending.", goto: "verify", cls: "" },
+  { id: "settle", kicker: "09 · settle", title: "One Solana devnet transaction", body: "Receipt memo manifest:v1:<hash>:<sig> for every decision. For an ALLOWED pay, the USDC transfer is in the same transaction.", explain: "Settlement is one Solana devnet transaction outside the VM. The memo is manifest:v1:<hash>:<sig> for every decision. An ALLOWED pay includes the USDC transfer in that same transaction.", goto: "verify", cls: "" },
+  { id: "chain", kicker: "10 · chain", title: "Hash-chained receipts.jsonl", body: "Each hash covers this receipt and the previous hash.", explain: "Receipts are hash-chained in receipts.jsonl. Change one byte and the next link fails.", goto: "how", cls: "" },
+  { id: "page", kicker: "11 · here", title: "This verifier page", body: "Recomputes the signature, the chain and the devnet transaction in your browser.", explain: "This page recomputes signatures, the chain and the devnet transaction. It does not ask you to trust the server.", goto: "verify", cls: "" },
+  { id: "recheck", kicker: "12 · anyone", title: "Anyone re-checks", body: "Signatures, chain, the devnet transaction, and the TDX quote via @phala/dcap-qvl. The published DCAP result is UpToDate. AttestedSignerAccount is still pending.", explain: "Anyone can re-check the signature, the chain, the devnet transaction and the TDX quote in the browser. Intel DCAP runs through open-source @phala/dcap-qvl. The published result is UpToDate. On-chain key registration is pending.", goto: "verify", cls: "" },
 ];
 const STEP_BY_ID = Object.fromEntries(STEPS.map((s) => [s.id, s]));
 
@@ -92,7 +92,7 @@ const SUB = ["cc", "prog", "vault", "memo"] as const;
 const LIVE_TITLE: Record<(typeof SUB)[number], string> = {
   cc: "Confidential Compute verifier",
   prog: "Manifest program",
-  vault: "Vault",
+  vault: "Treasury",
   memo: "Memo receipts + USDC",
 };
 
@@ -133,7 +133,7 @@ export function initFlow(root: HTMLElement, ctx: FlowCtx) {
       <div class="varrow vm-in" aria-hidden="true"><span>into the VM</span></div>
       <div class="vm" id="flow-vm">
         <p class="vm-k" id="flow-vm-k">Inside the Intel TDX VM</p>
-        <p class="vm-note" id="flow-vm-note">The harness decides here. The signing key is generated in this VM, kept in memory, and bound into the hardware quote. An allowed payment still settles on Solana devnet. On-chain registration of the key is pending.</p>
+        <p class="vm-note" id="flow-vm-note">The harness decides and signs here. The signing key is generated in this VM, kept in memory, and bound into the hardware quote. Settlement is on Solana devnet, outside this VM. On-chain registration of the key is pending.</p>
         <button type="button" class="fnode" data-step="harness" data-goto="ledger" style="--i:5">
           <span class="fnode-k">${esc(STEP_BY_ID.harness.kicker)}</span>
           <span class="fnode-t">${esc(STEP_BY_ID.harness.title)}</span>
@@ -143,29 +143,33 @@ export function initFlow(root: HTMLElement, ctx: FlowCtx) {
         <div class="vsplit">
           <div class="vbranch ok">
             ${down()}
-            ${node("allowed", 6)}${down()}
-            ${node("usdc", 8)}
+            ${node("allowed", 6)}
           </div>
           <div class="vbranch bad">
             ${down("stop")}
             ${node("blocked", 7)}
             <p class="vstop">Nothing is paid</p>
           </div>
+          <div class="vbranch">
+            ${down()}
+            ${node("held", 8)}
+          </div>
         </div>
         ${down()}
         ${node("receipt", 9)}
       </div>
       ${down()}
+      ${node("settle", 10)}
+      ${down()}
       <p class="vlabel">This published run, in chain order. Each hash is the one stored with that receipt.</p>
       <div id="flow-receipts"></div>
       ${down()}
-      ${node("chain", 10)}${down()}
-      ${node("solana", 11)}${down()}
+      ${node("chain", 11)}${down()}
       ${node("page", 12)}${down()}
       ${node("recheck", 13)}
       <span id="flow-walker" hidden></span>
     </div>
-    <p class="flow-legend">Read top to bottom. The frame is the Intel TDX VM: the harness decides there, and the signing key stays in that VM. Green arrows follow an allowed decision. The red branch stops with no payment. Click a receipt to open it in the ledger. Dots in the devnet cards are live reads: green only when this browser sees it on-chain, grey means pending.</p>
+    <p class="flow-legend">Read top to bottom. The harness decides and signs inside the VM; settlement is on devnet, outside it. Click a receipt to open it in the ledger. Dots in the devnet cards are live reads: green only when this browser sees it on-chain, grey means pending.</p>
     <p class="flow-explain" id="flow-explain" aria-live="polite">Hover any stage, or press Walk me through it. Right arrow moves to the next step.</p>
     <p class="flow-note">This published run replayed scripted agent calls. On-chain key registration (AttestedSignerAccount) is pending.</p>
     <p class="flow-note" id="flow-mode" hidden></p>
@@ -260,7 +264,7 @@ export function initFlow(root: HTMLElement, ctx: FlowCtx) {
         vmNote.textContent = "This file is not a hardware VM. The key was not generated in Intel TDX.";
       } else {
         vmK.textContent = "Inside the Intel TDX VM";
-        vmNote.textContent = "The harness decides here. The signing key is generated in this VM, kept in memory, and bound into the hardware quote. An allowed payment still settles on Solana devnet. On-chain registration of the key is pending.";
+        vmNote.textContent = "The harness decides and signs here. The signing key is generated in this VM, kept in memory, and bound into the hardware quote. Settlement is on Solana devnet, outside this VM. On-chain registration of the key is pending.";
       }
     }
     const receiptBody = $("#flow-receipt-body");
@@ -320,8 +324,8 @@ export function initFlow(root: HTMLElement, ctx: FlowCtx) {
     // b + c. Manifest program + vault (T13)
     jobs.push((async () => {
       if (!cfg) {
-        live.prog = { dot: "pending", l1: "pending: program not deployed yet", l2: "sig · chain · payee · cap · double pay" };
-        live.vault = { dot: "pending", l1: "pending: no program vault yet", l2: "USDC held by a PDA, no human key" };
+        live.prog = { dot: "pending", l1: "not used in this run (CHAIN=devnet)", l2: "program enforcement is covered in docs and tests" };
+        live.vault = { dot: "pending", l1: "owned by the TDX signing key", l2: "no program vault in this run" };
         return;
       }
       const p = await acct(ctx.rpc, cfg.program_id);
@@ -341,7 +345,7 @@ export function initFlow(root: HTMLElement, ctx: FlowCtx) {
             : { dot: "fail", l1: `chain head MISMATCH: on-chain ${onchainHead.slice(0, 10)}…${intact ? "" : " (local chain broken)"}`, l2: `local head ${last?.hash?.slice(0, 10) ?? "?"}…`, href: ex("address", cfg.state_account) };
         }
       }
-      if (!cfg.vault) live.vault = { dot: "pending", l1: "pending: vault address not configured", l2: "" };
+      if (!cfg.vault) live.vault = { dot: "pending", l1: "owned by the TDX signing key", l2: "no program vault in this run" };
       else {
         const v = await acct(ctx.rpc, cfg.vault);
         if (!v) live.vault = { dot: "fail", l1: "vault account not found", l2: short(cfg.vault), href: ex("address", cfg.vault) };
@@ -387,9 +391,10 @@ export function initFlow(root: HTMLElement, ctx: FlowCtx) {
       clearReplay();
       if (r.rule) root.querySelector(`[data-rule="${r.rule}"]`)?.classList.add("hit");
       const blocked = r.failed || r.decision === "BLOCKED";
-      const focus = blocked ? "blocked" : r.decision === "ALLOWED" ? "allowed" : "harness";
+      const held = r.decision === "HELD";
+      const focus = blocked ? "blocked" : held ? "held" : r.decision === "ALLOWED" ? "allowed" : "harness";
       root.querySelector(`[data-step="${focus}"]`)?.classList.add(blocked ? "replay-bad" : "replay");
-      if (r.decision === "ALLOWED") root.querySelector('[data-step="usdc"]')?.classList.add("replay");
+      root.querySelector('[data-step="settle"]')?.classList.add(blocked ? "replay-bad" : "replay");
       const shown = root.querySelector<HTMLElement>(`[data-receipt="${i}"]`);
       shown?.classList.add(blocked ? "replay-bad" : "replay");
       shown?.scrollIntoView({ behavior: ctx.reducedMotion ? "auto" : "smooth", block: "center" });

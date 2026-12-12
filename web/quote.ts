@@ -146,7 +146,7 @@ async function challengeAccountCheck(a: QuoteAttestation, rpcUrl: string): Promi
 async function dcapAnchorCheck(a: QuoteAttestation, rpcUrl: string): Promise<QuoteCheck> {
   const name = "DCAP result anchored on Solana";
   const anchor = (await fetchJson("/dcap-anchor.json")) as { tx?: string; memo?: string } | null;
-  if (!anchor?.tx) return { name, status: "pending", detail: "pending: no data/dcap-anchor.json (run scripts/anchor-dcap.mjs)" };
+  if (!anchor?.tx) return { name, status: "pending", detail: "This exact dcap.json isn't anchored; the same check (same quote and challenge) is anchored on devnet: https://explorer.solana.com/tx/59BmfNoHNM8yoVa1dL1Mz943MusDsnrY6mpskqkbm6LLE3gqx4zpELRZeCuLP7KDh4rNNA91BidNKxaybippeqXg?cluster=devnet" };
   let text = "";
   try { const r = await fetch("/dcap.json", { cache: "no-store" }); text = r.ok ? await r.text() : ""; } catch { /* empty */ }
   if (!text || text.trimStart().startsWith("<")) return { name, status: "fail", detail: "dcap-anchor.json present but dcap.json missing" };
