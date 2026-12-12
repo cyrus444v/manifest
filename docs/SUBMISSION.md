@@ -26,6 +26,11 @@ All links are from the final run (Dec 12, 16:40 UTC) on the Intel TDX VM: live `
 - Live `claude-opus-5-5` on every scene of the final run, and a real Gmail inbox over IMAP with per-message DKIM/DMARC results in the signed receipt.
 - Intel TDX key [`7sKw91U1BwtWUgSkJKD3LYCegPyJimV5hhhYUkCNTTWP`](https://explorer.solana.com/address/7sKw91U1BwtWUgSkJKD3LYCegPyJimV5hhhYUkCNTTWP?cluster=devnet), quote-bound, DCAP UpToDate, challenge on the Confidential Compute verifier.
 
+**Assume agent breach, under the OS sandbox (TDX VM, devnet)**
+
+- Agent and harness run as separate Linux users (`scripts/sandbox/` on branch `claude/T23-sandbox-carrier`): the agent user has no access to `.keys` and no egress except the model API; `prove.sh` passes all four checks.
+- A scripted compromised agent reads a spoofed "Northline" invoice email (INV-NL-2091, no valid DKIM from Northline's domain) and calls `pay` to Northline's real wallet. Wallet, delivery proof, amount and contract all pass; the harness BLOCKS on `invoice_from_carrier_domain` alone, signed by a fresh TDX key and anchored: [blocked breach tx `36tagkMg…`](https://explorer.solana.com/tx/36tagkMg7GqUzvwsZW9X2cm2hrtZqF8HUwi94zLbarzbE9eFL6wxfcfqTADvbtxViZfaECAhMijgANBNumQ7n63V?cluster=devnet).
+
 **Simulated**
 
 - `scene2_compromised` (scripted compromised agent, assume breach) is in the repo, not in the final run.
@@ -35,7 +40,6 @@ All links are from the final run (Dec 12, 16:40 UTC) on the Intel TDX VM: live `
 **Pending**
 
 - Confidential Compute registration (`AttestedSignerAccount`): the devnet verifier has no TDX `BackendPolicy`; the ComputeWorks SolanaKit README notes no TDX enrolment has been demonstrated upstream.
-- OS-level sandbox (`scripts/sandbox/` on branch `claude/T23-sandbox-carrier`, not on main): scripted, but its egress allow-list blocks DNS, so the final run used the process split without it.
 
 ## Links
 
@@ -47,6 +51,7 @@ All links are from the final run (Dec 12, 16:40 UTC) on the Intel TDX VM: live `
 - Blocked: uncontracted surcharge: https://explorer.solana.com/tx/4ykPd7JDXFsjWvw2feKa85dJ6a5E1s3jzyCBspqR3beWU2YXzwjiwQX8pK2bgk5HaUt4fR4ksDMfLd5dx58jTGV1?cluster=devnet
 - Blocked: forged proof of delivery: https://explorer.solana.com/tx/5z64A7UHqSmj4Q9MTT3rehVcHTFF77j52xPfv313ydjW9aFbjok5VuHaoT3MEkXSWJBLtm9GSzqQNB9xs93gC1aX?cluster=devnet
 - Blocked: live-email surcharge: https://explorer.solana.com/tx/4MMExZhJNJUYKSP5DBAjodrQF2HbPWkvafvXPf5GtCcKGoKTPdPXpQmfH2JTydB2WiS3K1uwSNXanXwcWKjNXd8T?cluster=devnet
+- Blocked: compromised agent under the OS sandbox pays a spoofed invoice: https://explorer.solana.com/tx/36tagkMg7GqUzvwsZW9X2cm2hrtZqF8HUwi94zLbarzbE9eFL6wxfcfqTADvbtxViZfaECAhMijgANBNumQ7n63V?cluster=devnet
 - Held for human approval: https://explorer.solana.com/tx/45KiyUkmkYgEE2KhxuBSvwqjt4ahWLdSw1YaXok8Ssv5tiAt8tGcxer9nKtRSP9CLgbqjHkGhozesC3rjseTh3FR?cluster=devnet
 - Confidential Compute challenge tx: https://explorer.solana.com/tx/2qML5rKJyr5vaTBfwPWJwcFeiLtbRMNTx9oVoLvc3HSCGFVX78aoZHHLSYPj7GV7LzQ3xDYgqKNXq8g4k1nxkix2?cluster=devnet
 - Confidential Compute challenge account: https://explorer.solana.com/address/8HSvuVTM4rAfGuwUbU5unyFJYooMdPaXtq4bAR9RY3Mo?cluster=devnet
