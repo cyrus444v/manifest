@@ -14,7 +14,7 @@ export type FlowAttestation = { mock: boolean; signer_pubkey: string; kind?: str
 export type FlowCtx = {
   rpc: string; reducedMotion: boolean;
   rows(): FlowRow[]; attestation(): FlowAttestation;
-  onActive(i: number | null): void; tick(n: { ALLOWED: number; BLOCKED: number; HELD: number } | null): void;
+  onActive(i: number | null): void; onOpen(i: number): void; tick(n: { ALLOWED: number; BLOCKED: number; HELD: number } | null): void;
 };
 
 const CC_VERIFIER = "EKfHCTnsbRQfURsdmzkmuoxUx7DVt8WsQ5X7t49ZZZh";
@@ -104,8 +104,9 @@ export function initFlow(root: HTMLElement, ctx: FlowCtx) {
     memo: { dot: "pending", l1: "checking…", l2: "" },
   };
   let cfg: ProgramCfg = null, mode: string | null = null, onchainHead: string | null = null, lastRun = "";
-  let replaying = false, speed = 1, jump = false, stopReq = false, step = -1;
+  let replaying = false, speed = 1, jump = false, stopReq = false, step = -1, receiptSig = "";
 
+  const down = (tone: "" | "bad" | "stop" = "") => `<div class="varrow${tone ? " bad" : ""}" aria-hidden="true">${tone === "bad" ? "<span>chain broken</span>" : ""}</div>`;
   const node = (id: string, i: number) => {
     const s = STEP_BY_ID[id];
     return `<button type="button" class="fnode ${s.cls}" data-step="${s.id}" data-goto="${s.goto}" style="--i:${i}">
@@ -123,34 +124,46 @@ export function initFlow(root: HTMLElement, ctx: FlowCtx) {
       <button type="button" id="flow-jump">Jump to blocked</button>
       <span class="hud" id="flow-status">Right arrow · next step</span>
     </div>
-    <div class="flow-board" id="flow-board">
-      <div class="flow-lane">
-        ${node("mail", 0)}${node("gmail", 1)}${node("reader", 2)}${node("agent", 3)}
-      </div>
-      <div class="flow-rail" aria-hidden="true"><span class="particle"></span></div>
-      <div class="flow-lane">
+    <div class="flow-board vflow" id="flow-board">
+      ${node("mail", 0)}${down()}
+      ${node("gmail", 1)}${down()}
+      ${node("reader", 2)}${down()}
+      ${node("agent", 3)}${down()}
+      <div class="vjoin">
         ${node("master", 4)}
-        <button type="button" class="fnode wide" data-step="harness" data-goto="ledger" style="--i:5">
+        <div class="vjoin-arrow" aria-hidden="true"></div>
+        <button type="button" class="fnode" data-step="harness" data-goto="ledger" style="--i:5">
           <span class="fnode-k">${esc(STEP_BY_ID.harness.kicker)}</span>
           <span class="fnode-t">${esc(STEP_BY_ID.harness.title)}</span>
           <span class="rules">${RULES.map((r) => `<span class="rule" data-rule="${r}">${esc(r)}</span>`).join("")}<span class="rule live-rule" data-rule="email_auth">email_auth</span><span class="rule live-rule" data-rule="invoice_from_carrier_domain">invoice_from_carrier_domain</span></span>
           <span class="fnode-b">${esc(STEP_BY_ID.harness.body)}</span>
         </button>
-        <div class="flow-split">
-          ${node("allowed", 6)}${node("blocked", 7)}
+      </div>
+      <div class="vsplit">
+        <div class="vbranch ok">
+          ${down()}
+          ${node("allowed", 6)}${down()}
+          ${node("usdc", 8)}
+        </div>
+        <div class="vbranch bad">
+          ${down("stop")}
+          ${node("blocked", 7)}
+          <p class="vstop">Nothing is paid</p>
         </div>
       </div>
-      <div class="flow-rail split" aria-hidden="true"><span class="particle ok"></span><span class="particle bad"></span></div>
-      <div class="flow-lane">
-        ${node("usdc", 8)}${node("receipt", 9)}${node("chain", 10)}${node("solana", 11)}
-      </div>
-      <div class="flow-rail" aria-hidden="true"><span class="particle"></span></div>
-      <div class="flow-lane cols-2">
-        ${node("page", 12)}${node("recheck", 13)}
-      </div>
+      ${down()}
+      ${node("receipt", 9)}
+      ${down()}
+      <p class="vlabel">This published run, in chain order. Each hash is the one stored with that receipt.</p>
+      <div id="flow-receipts"></div>
+      ${down()}
+      ${node("chain", 10)}${down()}
+      ${node("solana", 11)}${down()}
+      ${node("page", 12)}${down()}
+      ${node("recheck", 13)}
       <span id="flow-walker" hidden></span>
     </div>
-    <p class="flow-legend">Green border follows the allowed path. Red border is the blocked path. Dots in the devnet cards are live reads: green only when this browser sees it on-chain, grey means pending.</p>
+    <p class="flow-legend">Read top to bottom. Green arrows follow an allowed decision. The red branch stops with no payment. Click a receipt to open it in the ledger. Dots in the devnet cards are live reads: green only when this browser sees it on-chain, grey means pending.</p>
     <p class="flow-explain" id="flow-explain" aria-live="polite">Hover any stage, or press Walk me through it. Right arrow moves to the next step.</p>
     <p class="flow-note">This published run replayed scripted agent calls. On-chain key registration (AttestedSignerAccount) is pending.</p>
     <p class="flow-note" id="flow-mode" hidden></p>
@@ -202,8 +215,37 @@ export function initFlow(root: HTMLElement, ctx: FlowCtx) {
     focusStep(STEPS[(step + 1) % STEPS.length].id, false);
   }
 
+  const HASH = /^[0-9a-f]{64}$/i;
+  const TX = /^[1-9A-HJ-NP-Za-km-z]{32,128}$/;
+  function paintReceipts() {
+    const rows = ctx.rows();
+    const sig = rows.map((r) => [r.line, r.decision, r.hash ?? "", r.tool, r.anchorTx ?? "", r.failed ? 1 : 0, r.amount ?? ""].join("\u001f")).join("\n");
+    if (sig === receiptSig) return;
+    receiptSig = sig;
+    const box = $("#flow-receipts");
+    if (!box) return;
+    if (!rows.length) {
+      box.innerHTML = `<p class="flow-note">Receipts appear here once the file has loaded.</p>`;
+      return;
+    }
+    box.innerHTML = rows.map((r, i) => {
+      const hash = r.hash && HASH.test(r.hash) ? r.hash : "unreadable";
+      const tx = r.anchorTx && TX.test(r.anchorTx) ? r.anchorTx : null;
+      const cls = r.failed || r.decision === "BLOCKED" ? "path-bad" : r.decision === "HELD" ? "side" : r.decision === "ALLOWED" ? "path-ok" : "";
+      const link = i < rows.length - 1 ? down(r.failed ? "bad" : "") : "";
+      const anchor = tx ? `<span class="rcpt-tx" title="${esc(tx)}">anchor ${esc(tx.slice(0, 8))}…${esc(tx.slice(-8))}</span>` : "";
+      return `<button type="button" class="fnode rcpt ${cls}" data-receipt="${i}" title="${esc(hash)}">
+        <span class="fnode-k"><span>#${r.line}</span> <span class="rcpt-d ${esc(r.decision.toLowerCase())}">${esc(r.decision)}</span> <span class="rcpt-tool">${esc(r.tool)}</span></span>
+        <code class="rcpt-hash">${esc(hash)}</code>
+        ${r.amount ? `<span class="fnode-b">${esc(r.amount)}</span>` : ""}
+        ${anchor}
+      </button>${link}`;
+    }).join("");
+  }
+
   function draw() {
     const a = ctx.attestation(), rows = ctx.rows();
+    paintReceipts();
     const receiptBody = $("#flow-receipt-body");
     if (receiptBody) {
       receiptBody.textContent = !a
@@ -311,7 +353,7 @@ export function initFlow(root: HTMLElement, ctx: FlowCtx) {
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms / speed));
   function clearReplay() {
     root.querySelectorAll(".rule").forEach((el) => el.classList.remove("hit"));
-    root.querySelectorAll(".fnode").forEach((el) => el.classList.remove("replay", "replay-bad"));
+    root.querySelectorAll(".fnode, [data-receipt]").forEach((el) => el.classList.remove("replay", "replay-bad"));
   }
   async function replay() {
     if (replaying) { stopReq = true; return; }
@@ -331,6 +373,9 @@ export function initFlow(root: HTMLElement, ctx: FlowCtx) {
       const focus = blocked ? "blocked" : r.decision === "ALLOWED" ? "allowed" : "harness";
       root.querySelector(`[data-step="${focus}"]`)?.classList.add(blocked ? "replay-bad" : "replay");
       if (r.decision === "ALLOWED") root.querySelector('[data-step="usdc"]')?.classList.add("replay");
+      const shown = root.querySelector<HTMLElement>(`[data-receipt="${i}"]`);
+      shown?.classList.add(blocked ? "replay-bad" : "replay");
+      shown?.scrollIntoView({ behavior: ctx.reducedMotion ? "auto" : "smooth", block: "center" });
       $("#flow-status").textContent = `RECEIPT ${r.line}/${rows.length} · ${r.tool}${r.amount ? ` ${r.amount}` : ""}`;
       $("#flow-explain").textContent = r.failed
         ? `Check failed: ${r.failedCheck ?? "verification"}.`
@@ -356,6 +401,8 @@ export function initFlow(root: HTMLElement, ctx: FlowCtx) {
     if (t.closest("#flow-jump")) { jump = true; $("#flow-jump").classList.add("on"); if (!replaying) void replay(); return; }
     if (t.closest("#flow-walk")) { nextWalk(); return; }
     if (t.closest("a")) return;
+    const rcpt = t.closest<HTMLElement>("[data-receipt]");
+    if (rcpt?.dataset.receipt != null) { ctx.onOpen(Number(rcpt.dataset.receipt)); return; }
     const stepped = t.closest<HTMLElement>("[data-step]");
     if (stepped?.dataset.step) { focusStep(stepped.dataset.step, true); return; }
     const k = t.closest("[data-explain]")?.getAttribute("data-explain");

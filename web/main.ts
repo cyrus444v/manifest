@@ -435,7 +435,7 @@ function render() {
   flow?.update();
 }
 
-// ---- presentation only: downward receipt chain, row hover link, scroll reveal ----
+// ---- presentation only: living-chain canvas, row hover link, scroll reveal ----
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let hotRow: number | null = null;
 function setHot(i: number | null) {
@@ -452,21 +452,13 @@ function openReceipt(i: number) {
   const el = document.querySelector(`#rows tr[data-detail="${i}"]`) ?? document.querySelector(`#rows tr[data-row="${i}"]`);
   el?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "center" });
 }
-const viz = createChainViz($("#viz"), { reducedMotion, onHover: (i) => setHot(i), onClick: openReceipt });
+const viz = createChainViz($("#viz") as HTMLCanvasElement, { reducedMotion, onHover: (i) => setHot(i), onClick: openReceipt });
 function syncViz() {
   viz.setNodes(rows.map((r) => {
     const raw = r.env?.receipt.decision;
     const d = raw === "ALLOWED" || raw === "BLOCKED" || raw === "HELD" ? raw : "INVALID";
     const amt = r.env?.receipt.tool === "pay" ? ` · ${fmtAmt(r.env.receipt.payment?.amount_usdc ?? r.env.receipt.args.amount_usdc)}` : "";
-    return {
-      decision: d,
-      broken: r.checks.some((c) => c.status === "fail"),
-      label: `#${r.line} ${r.env?.receipt.tool ?? "?"} // ${d}${amt}`,
-      hash: r.env?.hash ?? null,
-      tool: r.env?.receipt.tool ?? "unreadable",
-      line: r.line,
-      anchorTx: r.env?.chain?.anchor_tx ?? null,
-    };
+    return { decision: d, broken: r.checks.some((c) => c.status === "fail"), label: `#${r.line} ${r.env?.receipt.tool ?? "?"} // ${d}${amt}` };
   }));
   const bad = rows.filter((r) => r.checks.some((c) => c.status === "fail")).length;
   $("#hud-count").style.color = bad ? "#ff4d4d" : "";
@@ -540,6 +532,7 @@ const flow = initFlow($("#flow-root"), {
   }),
   attestation: () => attestation,
   onActive: (i) => { setHot(i); viz.highlight(i); },
+  onOpen: openReceipt,
   tick: (n) => {
     countGen++;
     countsPlayed = true;

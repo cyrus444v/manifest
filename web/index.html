@@ -45,43 +45,18 @@
     button.cta::after, a.more::after { content: " »"; }
 
     /* hero */
-    .hero { position: relative; border-bottom: 1px solid var(--line); padding: 28px 0 40px; }
-    .hero .wrap { position: relative; height: auto; }
-    .hero-hud { display: flex; gap: 28px; flex-wrap: wrap; margin-bottom: 22px; }
+    .hero { position: relative; min-height: 560px; height: min(78vh, 720px); border-bottom: 1px solid var(--line); overflow: hidden; }
+    #viz { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    .hero .wrap { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 48px; pointer-events: none; }
+    .hero .wrap > * { pointer-events: auto; }
+    .hero-hud { position: absolute; top: 28px; left: 32px; right: 32px; display: flex; gap: 28px; flex-wrap: wrap; }
     .hero-hud .hud b { color: var(--ink); font-weight: 500; }
-    .hero-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 520px); gap: 36px; align-items: start; min-width: 0; }
-    .hero-copy { min-width: 0; }
-    h1 { font: 600 clamp(40px, 5.4vw, 72px)/1.02 var(--sans); letter-spacing: -.025em; margin: 0 0 18px; max-width: 13ch; }
+    h1 { font: 600 clamp(40px, 5.4vw, 72px)/1.02 var(--sans); letter-spacing: -.025em; margin: 0 0 18px; max-width: 13ch; text-shadow: 0 2px 30px rgba(0,0,0,.9); }
     h1 em { font-style: normal; color: var(--ink-dim); }
-    .lede { max-width: 42ch; color: var(--ink-muted); font-size: 17px; margin: 0 0 24px; }
+    .lede { max-width: 560px; color: var(--ink-muted); font-size: 17px; margin: 0 0 24px; text-shadow: 0 1px 12px #000; }
     .hero-actions { display: flex; gap: 12px; align-items: center; }
-    .legend { display: flex; gap: 14px 18px; margin-top: 22px; flex-wrap: wrap; }
+    .legend { display: flex; gap: 18px; margin-top: 22px; flex-wrap: wrap; }
     .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; vertical-align: 1px; }
-    #viz { position: relative; height: min(64vh, 620px); min-width: 0; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-el); }
-    .chain-head { position: sticky; top: 0; z-index: 1; padding: 10px 14px; background: var(--bg-el); border-bottom: 1px solid var(--line); font: 500 11px/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-low); }
-    .chain { list-style: none; margin: 0; padding: 6px 0 10px; }
-    .chain li { margin: 0; padding: 0; min-width: 0; }
-    button.chain-node { display: block; width: 100%; min-width: 0; text-align: left; text-transform: none; letter-spacing: 0; font: 13px/1.4 var(--sans); color: var(--ink); background: transparent; border: 0; border-left: 3px solid var(--line); border-radius: 0; padding: 10px 14px 8px; }
-    button.chain-node:hover, button.chain-node.on { background: #1a1a1a; }
-    button.chain-node:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
-    button.chain-node.allowed { border-left-color: var(--green); }
-    button.chain-node.blocked, button.chain-node.invalid, button.chain-node.broken { border-left-color: var(--red); }
-    button.chain-node.held { border-left-color: var(--amber); }
-    .cn-top { display: flex; gap: 10px; align-items: baseline; min-width: 0; font: 600 11px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
-    .cn-line { color: var(--ink-low); }
-    .cn-dec.allowed { color: var(--green); }
-    .cn-dec.blocked, .cn-dec.invalid { color: var(--red); }
-    .cn-dec.held { color: var(--amber); }
-    .cn-tool { margin-left: auto; color: var(--ink-dim); font-weight: 500; letter-spacing: 0; text-transform: none; overflow-wrap: anywhere; }
-    button.chain-node code.cn-hash { display: block; margin-top: 4px; color: var(--ink); font: 12.5px/1.45 var(--mono); word-break: break-all; overflow-wrap: anywhere; }
-    .cn-tx { display: block; margin-top: 3px; color: var(--ink-low); font: 11px/1.35 var(--mono); letter-spacing: .02em; overflow-wrap: anywhere; }
-    .cn-link { position: relative; height: 14px; margin-left: 22px; }
-    .cn-link::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; border-left: 2px solid rgba(61,220,132,.7); }
-    .cn-link.broken { height: 22px; }
-    .cn-link.broken::before { border-left: 2px dashed var(--red); }
-    .cn-link.broken::after { content: "chain broken"; position: absolute; left: 10px; top: 2px; font: 600 10px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--red); }
-    .cn-link.lit::after { content: ""; position: absolute; left: -4px; top: 3px; width: 8px; height: 8px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px #fff; }
-    .cn-link.broken.lit::after { content: none; }
 
     /* sections */
     section.block { padding: 72px 0 0; }
@@ -233,6 +208,31 @@
     .live-dot.pending { background: #5c5c5c; }
     #flow-walker { position: absolute; left: 0; top: 0; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: #fff; box-shadow: 0 0 16px 4px rgba(61,220,132,.85); pointer-events: none; z-index: 2; transition: transform .45s var(--ease); }
     #flow-walker.bad { background: var(--red); box-shadow: 0 0 16px 4px rgba(255,77,77,.85); }
+    .vflow { max-width: 760px; min-width: 0; }
+    .vlabel { margin: 6px 0 12px; font: 500 12px/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-low); }
+    .varrow { position: relative; height: 28px; }
+    .varrow::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 7px; border-left: 2px solid rgba(61,220,132,.75); }
+    .varrow::after { content: ""; position: absolute; left: 50%; bottom: 1px; width: 8px; height: 8px; margin-left: -5px; border-right: 2px solid rgba(61,220,132,.9); border-bottom: 2px solid rgba(61,220,132,.9); transform: rotate(45deg); }
+    .varrow.bad::before { border-left: 2px dashed var(--red); }
+    .varrow.bad::after { border-color: var(--red); }
+    .varrow.bad { height: 36px; }
+    .varrow.bad span { position: absolute; left: calc(50% + 14px); top: 4px; font: 600 10px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--red); }
+    .vsplit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; min-width: 0; }
+    .vbranch { min-width: 0; display: flex; flex-direction: column; }
+    .vbranch.bad .varrow::before { border-left-color: var(--red); }
+    .vbranch.bad .varrow::after { border-color: var(--red); }
+    .vstop { margin: 4px 0 8px; color: var(--red); font: 600 12px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+    .vjoin { display: grid; grid-template-columns: minmax(0, 0.85fr) 36px minmax(0, 1.3fr); gap: 8px; align-items: center; min-width: 0; }
+    .vjoin-arrow { position: relative; height: 100%; min-height: 28px; }
+    .vjoin-arrow::before { content: ""; position: absolute; left: 0; right: 10px; top: 50%; border-top: 2px solid var(--amber); }
+    .vjoin-arrow::after { content: ""; position: absolute; right: 2px; top: 50%; width: 8px; height: 8px; margin-top: -5px; border-top: 2px solid var(--amber); border-right: 2px solid var(--amber); transform: rotate(45deg); }
+    .rcpt .fnode-k { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+    .rcpt-tool { margin-left: auto; color: var(--ink-dim); font-weight: 500; letter-spacing: 0; text-transform: none; }
+    .rcpt-d.allowed { color: var(--green); }
+    .rcpt-d.blocked, .rcpt-d.invalid { color: var(--red); }
+    .rcpt-d.held { color: var(--amber); }
+    button.fnode code.rcpt-hash { display: block; margin-top: 6px; color: var(--ink); font: 13px/1.45 var(--mono); word-break: break-all; overflow-wrap: anywhere; }
+    .rcpt-tx { display: block; margin-top: 4px; color: var(--ink-low); font: 12px/1.35 var(--mono); letter-spacing: .02em; overflow-wrap: anywhere; }
     .flow-legend, .flow-note { margin: 14px 0 0; color: var(--ink-muted); font-size: 13.5px; line-height: 1.5; max-width: 90ch; overflow-wrap: anywhere; }
     .flow-explain { margin: 10px 0 0; color: var(--ink); font: 500 14px/1.45 var(--sans); letter-spacing: 0; text-transform: none; overflow-wrap: anywhere; }
     .flow-live-label { margin: 22px 0 10px; }
@@ -244,8 +244,14 @@
       .flow-split .fnode::after { content: none; }
     }
     @media (max-width: 900px) {
-      .hero-grid { grid-template-columns: minmax(0, 1fr); }
-      #viz { height: min(70vh, 520px); }
+      .hero { height: auto; min-height: 0; }
+      #viz { position: relative; height: 300px; }
+      .hero .wrap { height: auto; padding-top: 8px; }
+      .hero-hud { position: relative; top: 0; left: 0; right: 0; padding: 18px 20px 0; }
+      .vjoin { grid-template-columns: minmax(0, 1fr); }
+      .vjoin-arrow { height: 22px; }
+      .vjoin-arrow::before { left: 50%; right: auto; top: 0; bottom: 6px; width: 0; border-top: 0; border-left: 2px solid var(--amber); }
+      .vjoin-arrow::after { left: 50%; right: auto; top: auto; bottom: 0; margin-left: -5px; border-top: 0; border-left: 0; border-right: 2px solid var(--amber); border-bottom: 2px solid var(--amber); }
     }
     footer { margin: 96px 0 48px; padding-top: 24px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
 
@@ -273,7 +279,7 @@
     @media (max-width: 640px) {
       html { scroll-padding-top: 112px; }
       .bar .wrap { height: auto; min-height: 56px; flex-wrap: wrap; gap: 10px; padding-top: 10px; padding-bottom: 10px; }
-      .flow-lane, .flow-lane.cols-2 { grid-template-columns: minmax(0, 1fr); }
+      .flow-lane, .flow-lane.cols-2, .vsplit { grid-template-columns: minmax(0, 1fr); }
       .fnode.wide { grid-column: auto; }
       .counter b { font-size: 36px; }
     }
@@ -290,24 +296,20 @@
   </header>
 
   <section class="hero">
+    <canvas id="viz" aria-label="Receipt chain: one glowing node per receipt, linked in chain order. Click a node to open that receipt."></canvas>
+    <div class="hero-hud hud hero-in">
+      <span>CHAIN // <b id="hud-count">…</b></span>
+      <span>CHECKS // IN YOUR BROWSER</span>
+      <span>ANCHOR // SOLANA DEVNET</span>
+    </div>
     <div class="wrap">
-      <div class="hero-hud hud hero-in">
-        <span>CHAIN // <b id="hud-count">…</b></span>
-        <span>CHECKS // IN YOUR BROWSER</span>
-        <span>ANCHOR // SOLANA DEVNET</span>
+      <p class="eyebrow hero-in">Verifiable AI agent payments</p>
+      <h1 class="hero-in d1">Don't trust the agent. <em>Verify the receipt.</em></h1>
+      <p class="lede hero-in d2">Every decision of the payment harness is a signed, hash-chained receipt. This page recomputes every hash, signature and chain link locally and checks the devnet anchor. Nothing here asks you to trust our server.</p>
+      <div class="hero-actions hero-in d3">
+        <a class="more hud" href="#ledger" style="color:#fff;text-decoration:none">Open the ledger</a>
       </div>
-      <div class="hero-grid">
-        <div class="hero-copy">
-          <p class="eyebrow hero-in">Verifiable AI agent payments</p>
-          <h1 class="hero-in d1">Don't trust the agent. <em>Verify the receipt.</em></h1>
-          <p class="lede hero-in d2">Every decision of the payment harness is a signed, hash-chained receipt. This page recomputes every hash, signature and chain link locally and checks the devnet anchor. Nothing here asks you to trust our server.</p>
-          <div class="hero-actions hero-in d3">
-            <a class="more hud" href="#ledger" style="color:#fff;text-decoration:none">Open the ledger</a>
-          </div>
-          <div class="legend hud hero-in d3"><span><i style="color:var(--green);background:var(--green)"></i>Allowed</span><span><i style="color:var(--red);background:var(--red)"></i>Blocked</span><span><i style="color:var(--amber);background:var(--amber)"></i>Held</span><span><i style="color:#fff;background:#fff"></i>White mark = intact link</span><span>Click a receipt for its details</span></div>
-        </div>
-        <div id="viz" role="region" aria-label="Receipt chain running downward. Each row shows that receipt's real hash. Click a row to open the receipt."></div>
-      </div>
+      <div class="legend hud hero-in d3"><span><i style="color:var(--green);background:var(--green)"></i>Allowed</span><span><i style="color:var(--red);background:var(--red)"></i>Blocked</span><span><i style="color:var(--amber);background:var(--amber)"></i>Held</span><span><i style="color:#fff;background:#fff"></i>Pulse = chain intact</span><span>Click a node for its receipt</span></div>
     </div>
   </section>
 
