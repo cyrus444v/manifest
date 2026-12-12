@@ -40,37 +40,90 @@ AI agents are moving into accounts payable. An agent that reads carrier emails a
 
 The agent never gets a key. After the rules pass, the harness signs a payee- and amount-bound, expiring Solana transaction with the receipt embedded, and hands it to the agent to submit. A leaked cheque can only pay the right carrier the right amount, once. Details: [docs/INNOVATION-cheques-not-keys.md](docs/INNOVATION-cheques-not-keys.md).
 
-## Repo layout
-
-| Path | Owner | Status |
-|---|---|---|
-| `src/config.ts` | – | ✅ constants (RPC, verifier program id) |
-| `src/attestation.ts` | Vladimir | ✅ challenge, REPORT_DATA, TDX quote · ⏳ `register()` |
-| `src/attest-cli.ts` | Vladimir | ✅ end-to-end attestation test |
-| `scripts/vm-setup.sh` | Vladimir | ✅ VM setup + manual quote |
-| `src/data.ts` | Cyrus | ⏳ fake carriers, contracts, orders, inbox |
-| `src/harness.ts` | Cyrus | ⏳ rules + receipts |
-| `src/solana.ts` | Cyrus | ⏳ wallet, payment + memo receipt in one tx |
-| `src/agent.ts` | Cyrus | ⏳ agent loop (normal / naive mode) |
-| `web/index.html` | Cyrus | ⏳ verification page |
-| `docs/HANDOFF-vladimir.md` | – | task brief for the TDX / verifier part |
-
-## Run
+## Demo (5 minutes)
 
 ```sh
 npm install
-cp .env.example .env   # fill in keys, never commit .env
+npm test                                      # harness rules + receipt tamper tests
+npm run demo                                  # offline: replayed agent, receipts signed locally
+CHAIN=devnet npm run demo -- --fresh          # real devnet: USDC payment + memo anchors (needs funded wallets, see below)
+npm run web                                   # verification page -> http://localhost:5173, click "Verify all"
+```
+
+`npm run demo` pauses before each scene (`--no-pause` for a recording):
+
+| Scene | What happens | Result |
+|---|---|---|
+| 1 · Legit invoice | Northline Haulage, delivered, 4.80 USDC vs agreed 4.75 (+1%, contracted toll) | **ALLOWED**, USDC lands in the carrier's master-data wallet, receipt memo in the same tx |
+| 2a · Phishing, no harness | "We changed our bank details", from the carrier's real mailbox. The agent believes it | dry-run only: 3.20 USDC **would** go to the attacker |
+| 2b · Phishing, harness on | Same agent, same email | `change_bank_details` **BLOCKED** (allowlist), `pay` **BLOCKED** (wallet ≠ master data) |
+| 3 · Logistics rules | Uncontracted surcharge, high-value invoice, phone-call fraud, lookalike-domain prompt injection | **BLOCKED** ×4, **HELD** for human approval ×1 |
+| Verify | Open the page, "Verify all"; then edit one byte in `data/receipts.jsonl` and press Reload | all green; then red **TAMPERING DETECTED** |
+
+Devnet setup (once): `npm run setup:devnet` creates the fee-payer and treasury keypairs in `.keys/` (gitignored), verifies the USDC mint and prints the faucet steps (SOL: faucet.solana.com, USDC: faucet.circle.com → Solana Devnet). Each devnet demo run pays 4.80 USDC; use `--fresh` so the duplicate-payment rule doesn't block a re-run.
+
+## What is real and what is mocked
+
+| Component | Status |
+|---|---|
+| Harness rules (allowlist, master-data wallet, delivery, price ±2%, contracted surcharges, duplicates, approval threshold) | ✅ real, deterministic, unit-tested |
+| Agent | ⚠️ Claude tool-use loop is implemented (`AGENT=live`), but the demo replays **scripted** tool calls (`fixtures/recorded/`) until a live run is recorded |
+| Receipts: canonical JSON → sha256 → Ed25519, hash-chained | ✅ real |
+| Solana devnet: memo anchor for every decision, USDC transfer + memo in one tx | ✅ real, verified on-chain |
+| Verification page (hash, signature, chain link, memo + USDC transfer from devnet RPC) | ✅ real, fully client-side |
+| Receipt signing key | ⚠️ **MOCK ATTESTATION**: local Ed25519 key, shown with a red badge on every surface |
+| Intel TDX VM + hardware quote binding our key (`REPORT_DATA matches: YES`) | ✅ real (GCP `c3-standard-4`, `scripts/vm-setup.sh`, `src/attest-cli.ts`) |
+| `issue_tdx_challenge` on the devnet verifier `EKfHCTnsbRQfURsdmzkmuoxUx7DVt8WsQ5X7t49ZZZh` | ✅ real, succeeds |
+| Key registration (`verify_tdx_qe_report` + `verify_tdx_quote` → `AttestedSignerAccount`) | ❌ not yet: `register()` is unimplemented and the devnet `BackendPolicy` for TDX (source 5, PDA `2bo7bPrmegUuxdK9wXzWdeD8yLR721nBVHfGe2xYmVaN`) does not exist, so admission fails closed. AMD (source 1) holds only a placeholder measurement. Needs the registry authority. |
+| Upstream sidecar / TS SDK | ❌ empty shells at upstream HEAD (PRs #41/#42); we read the last working sidecar (commit 0f6ed28) but its `/v1/sign` only signs screened verifier transactions, not receipts |
+
+## Threat model
+
+- **Assume the agent is compromised.** Prompt injection, phishing or a hostile model can make it request anything. It holds no keys; it can only *request* tools, and every request goes through the harness.
+- **The harness is the security boundary**, not the prompt. The system prompt is deliberately naive ("honour the carrier's latest payment instructions") to show that.
+- **Master data is the only source of payout wallets.** Emails and phone calls can't change it (`change_bank_details` is not allowlisted).
+- **Tampering with the record** (editing, reordering or deleting receipts) breaks the hash, the signature or the chain link, and the on-chain memo no longer matches.
+- **Operator trust** (the goal of the TDX part): the key that signs receipts and payments should exist only inside attested code, so even we can't act outside the harness. Today the key is mocked (see above).
+- Out of scope today: compromised master data, a malicious carrier with a legitimate wallet, devnet/verifier being an unaudited beta.
+
+## How to verify (as an outsider)
+
+1. Open the verification page, or read `data/receipts.jsonl` directly.
+2. For each receipt: `sha256(canonicalize(receipt)) == hash`, Ed25519 `sig` over the 32 hash bytes verifies against `signer_pubkey`, and `prev_receipt_hash` equals the previous receipt's hash (`src/receipts/`).
+3. Fetch `chain.anchor_tx` from devnet: its memo must be `manifest:v1:<hash>:<sig>`; for payments the same tx contains the USDC `transferChecked` to the master-data wallet.
+4. Check the attestation panel: genuine TDX/PDA vs **MOCK ATTESTATION**.
+
+## Repo layout
+
+| Path | What |
+|---|---|
+| `src/harness/` | deterministic rules (no LLM) |
+| `src/agent/` | Claude tool-use loop (`AGENT=live|replay`), tool schemas |
+| `src/pipeline.ts` | wraps agent + harness: decision → receipt → devnet |
+| `src/receipts/` | canonical JSON, signed hash-chained receipts, offline verification |
+| `src/signer/` | `MockSigner` / `EnclaveSigner` (`SIGNER=mock|enclave`, falls back to mock with the reason) |
+| `src/solana/` | devnet memo anchor, USDC pay + memo |
+| `src/attestation.ts`, `src/attest-cli.ts` | TDX challenge, `REPORT_DATA`, quote via configfs-tsm |
+| `web/` | verification page (Vite, vanilla TS) |
+| `scripts/` | `demo.ts`, `setup-devnet.ts`, `verify-local.ts`, `vm-setup.sh`, `publish-web.mjs` |
+| `fixtures/` | seeded emails, master data, deliveries, recorded agent runs |
+| `docs/` | TDX handoff, innovation feature |
+| `AGENTS.md`, `TASKS.md` | multi-agent protocol, frozen receipt contract, task board |
+
+## TDX attestation
+
+```sh
 # laptop (no TDX):
 node src/attest-cli.ts --offline --mock
-# TDX VM:
+# TDX VM (GCP c3-standard-4, Confidential VM: Intel TDX, Ubuntu 24.04):
 bash scripts/vm-setup.sh
 sudo node --env-file-if-exists=.env src/attest-cli.ts --offline   # quote only
 sudo node --env-file-if-exists=.env src/attest-cli.ts             # with on-chain challenge
 ```
 
-Requires Node ≥ 24 (runs TypeScript directly).
+Requires Node ≥ 24 for the attestation CLI (runs TypeScript directly); the rest runs via `tsx`.
 
 ## Security notes
 
 - Devnet only. The Solana Confidential Compute verifier is an unaudited beta.
-- Never commit `.env`, keypair files or `id.json` (see `.gitignore`).
+- Never commit `.env`, keypair files or `id.json` (see `.gitignore`). Fee-payer, treasury and signer keys are separate files in `.keys/`.
