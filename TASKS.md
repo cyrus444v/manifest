@@ -57,8 +57,9 @@ owns: web/, scripts/publish-web.*, package.json "publish:web" script, TASKS.md
   dealt containers demo3-web/demo3-api still run, unrouted; rollback = restore /opt/caddy/Caddyfile.bak-T8-20261212-135339 (cat > Caddyfile, keep inode) + `docker exec caddy caddy reload --config /etc/caddy/Caddyfile`.
 - `npm run publish:web` = validate data/ + build web/dist (allowlist: index.html, assets/*.js|css, the 2 data files; .env/.keys scan) + rsync. `-- --build-only` skips upload. Needs SSH to the host.
 
-## T10 TDX signer — claude — in-progress
+## T10 TDX signer — claude — done on VM (receipts copy-back pending)
 owns: src/signer/, src/run.ts, scripts/verify-quote.ts
+result: VM run `sudo -E env PATH=$PATH SIGNER=tdx CHAIN=devnet PAYER_KEYPAIR=.keys/fee-payer.json npx tsx src/run.ts scene1 scene2 scene3 scene4` -> 22 receipts, signer 33SwCtfYSeM7qnFYT3a4at6HSedhdCK7NxPAcoMeKDpG, quote v4 8000 B, REPORT_DATA bound ✅, MRTD 8fd75eca…; VM has its own fee-payer 3Gg72… / treasury CHLiw… (funded 1 SOL + 10 USDC). TODO: copy VM ~/manifest/data/{receipts.jsonl,attestation.json} to laptop data/ for the web page (page still needs a non-mock attestation panel w/ MRTD + verify-quote).
 plan: TdxSigner (in-memory Ed25519, issueTdxChallenge, REPORT_DATA bound in quote, MRTD), SIGNER=tdx w/ mock fallback, multi-scene run.ts, verify-quote.ts. VM generates its own fee-payer/treasury keys (no secrets copied).
 
 ## T5 M5 npm run demo + README + backup video — claude — demo+README done; backup video TODO (Vladimir: screen-record)
