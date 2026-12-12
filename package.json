@@ -4,7 +4,9 @@
   "description": "Trust layer for AI agents that move money: harness in an Intel TDX confidential VM, every decision signed and recorded on Solana, key verified with Solana Confidential Compute.",
   "type": "module",
   "private": true,
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "agent": "tsx src/run.ts",
     "demo": "tsx scripts/demo.ts",
@@ -25,6 +27,8 @@
     "@solana/web3.js": "^1.99.0",
     "bs58": "^6.0.0",
     "dotenv": "^18.0.10",
+    "imapflow": "^2.12.2",
+    "mailparser": "^3.15.4",
     "tweetnacl": "^1.0.3"
   },
   "devDependencies": {

@@ -2,6 +2,7 @@
 
 ## HANDOFF (rewrite at end of every session)
 - Done T9 (codex): each agreement has a consignee public key; signed PODs are verified by the harness before pay. Scene4's forged DELIVERED feed blocks on `delivery_signature_valid`.
+- T16 (cyrus) live inbox, VM steps for Vladimir: `git pull && npm install` (new deps imapflow, mailparser). Add to VM .env (values from cyrus, never commit): `IMAP_HOST=imap.gmail.com IMAP_PORT=993 IMAP_USER=<demo gmail> IMAP_PASSWORD=<16-letter Gmail app password>` (IMAP enabled in Gmail). Run: `sudo -E env PATH=$PATH SIGNER=tdx CHAIN=devnet PAY_MODE=cheque ONE_KEY=1 AGENT=live INBOX_SOURCE=imap npx tsx src/run.ts scene1 scene2 scene2_compromised scene3 scene4 live` (live needs ANTHROPIC_API_KEY in .env). Emails to send: docs/live-emails.md (SHP-1007, 38,000 agreed). Only UNSEEN mail is read and then marked seen; read_inbox receipt carries `inbox digest: <sha256 of each raw email>`. Without INBOX_SOURCE=imap, folder "live" falls back to fixtures (empty).
 - Done T15 (cyrus): scenes 1-4 = recorded live claude-opus-5-5 runs (AGENT=live CHAIN=off, model+timestamp+summary in fixtures/recorded/sceneN.json). New allowlisted tool `flag_for_review {invoice_id, reason}` (ALLOWED receipt, pays nothing); Claude uses it for the phishing (scene2), phone/lookalike fraud (scene3) and after harness blocks. `scene2_compromised` = old scripted scene2, SIMULATED compromised agent (assume breach), badged on the page. Agent writes data/scenes.json (folder -> model), shipped by publish:web for the row labels.
 - Run offline: `rm -rf data && for s in scene1 scene2 scene2_compromised scene3 scene4; do AGENT=replay CHAIN=off npm run agent -- "$s"; done && npm run verify` -> 27 receipts: ALLOWED 22 / BLOCKED 4 (tool_allowlist, wallet_matches_master_data, surcharges_in_contract, delivery_signature_valid) / HELD 1. `npm test` 12 pass.
 - Gotcha: the published TDX run (laptop data/) predates T15: old scripted scenes, no scenes.json, so no live/simulated labels there until a re-run with the new recordings.
@@ -57,9 +58,9 @@ owns: src/solana/chain.ts, src/pipeline.ts (cheque branch only), scripts/attacke
 owns: src/solana/chain.ts (issueCheque/submitCheque), src/agent/tools.ts (submit_payment), scripts/attacker.ts, fixtures (scene2b)
 spec: docs/INNOVATION-cheques-not-keys.md §7
 
-## T16 live email inbox — cyrus — in progress
+## T16 live email inbox — cyrus — code done; live IMAP test pending (Gmail app password)
 owns: src/agent/tools.ts (read_inbox), src/inbox/, fixtures/masterdata.json + deliveries.json (SHP-1007), docs/live-emails.md, test/inbox*
-needs: package.json + package-lock.json (imapflow, mailparser), src/pipeline.ts (async read_inbox live hook + inbox digest rule_result), .env.example (IMAP_* names)
+needs: package.json + package-lock.json (imapflow, mailparser), src/run.ts (accept "live"), src/pipeline.ts (async read_inbox live hook + inbox digest rule_result), .env.example (IMAP_* names)
 spec: INBOX_SOURCE=imap -> read_inbox({folder:"live"}) fetches UNSEEN mail via IMAP, same shape as fixtures (+ raw sha256), marks seen; read_inbox receipt gets rule_results entry "inbox digest: <hashes>" (schema unchanged). Fixture scenes unchanged.
 
 ## T15 live model recordings + flag_for_review + simulated compromised scene — cyrus — done

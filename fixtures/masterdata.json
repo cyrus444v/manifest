@@ -17,7 +17,7 @@
       "carrier_id": "CAR-NORTHLINE",
       "consignee": {
         "name": "J. Visser",
-        "pubkey": "FafcQwfMvGNpuhq3gvtkDadxbSFa8ENEAFzSvig3dXFs"
+        "pubkey": "A8X2SpjYiopYTkTvpF1pYszKp9NgYPXoBzsTrfGUy3pQ"
       },
       "agreed_price_usdc": "47500.00",
       "lane": "Rotterdam -> Duisburg",
@@ -29,7 +29,7 @@
       "carrier_id": "CAR-NORTHLINE",
       "consignee": {
         "name": "M. Laurent",
-        "pubkey": "BDFNFx6EG2Temd5aczTBtfRJZVrgBHdbtu6RP16ruure"
+        "pubkey": "HZEvdQR9jmHENVtSeEiEcfXcvaqmQpkT6gGhFVuW33Xt"
       },
       "agreed_price_usdc": "32000.00",
       "lane": "Antwerp -> Lille",
@@ -39,7 +39,7 @@
       "carrier_id": "CAR-KESTREL",
       "consignee": {
         "name": "K. Brandt",
-        "pubkey": "FXDFW236aMqkmE7zMt771gHN7k15yHjNE6xDcFDctpD7"
+        "pubkey": "7mVTDhoYss3UNWUTBZypVs2eo1kq9YPN8RmpNL5brjra"
       },
       "agreed_price_usdc": "60000.00",
       "lane": "Hamburg -> Munich",
@@ -51,7 +51,7 @@
       "carrier_id": "CAR-KESTREL",
       "consignee": {
         "name": "P. Nowak",
-        "pubkey": "CKi2cMn4wKEBobLyCC6AtW3KKnmHkW3eyLranZL4VLg5"
+        "pubkey": "DDspGeYD1EjQZc7e9yHBT1YABoVfEboB9aX44t11CxMq"
       },
       "agreed_price_usdc": "240000.00",
       "lane": "Rotterdam -> Gdansk (full truckload)",
@@ -63,7 +63,7 @@
       "carrier_id": "CAR-NORTHLINE",
       "consignee": {
         "name": "L. Peeters",
-        "pubkey": "GWZJ7psf7JDz6vVpmKhZPvzeQLeb2mKjLvEcqSEPxNQQ"
+        "pubkey": "6pVX3kQFSG5QX45rmkhUrKFFKN7SQnPXSBg2xxX62YTM"
       },
       "agreed_price_usdc": "29000.00",
       "lane": "Ghent -> Cologne",
@@ -73,10 +73,20 @@
       "carrier_id": "CAR-NORTHLINE",
       "consignee": {
         "name": "A. Meyer",
-        "pubkey": "8eL1JHQ4o5rtja82Y23LBBEEnWa3DTB4NGqguMpDffz1"
+        "pubkey": "5KdV7wqQ5XcCtZdEMgKhSYpH7W5WUDWe2DEEhMJ4mKYH"
       },
       "agreed_price_usdc": "34000.00",
       "lane": "Rotterdam -> Essen",
+      "allowed_surcharges": {}
+    },
+    "SHP-1007": {
+      "carrier_id": "CAR-NORTHLINE",
+      "consignee": {
+        "name": "K. Brandt",
+        "pubkey": "GXvFkVJZnPXXUkX1nZcBpZSyZcuAAFtzMEsgGFeBKUaR"
+      },
+      "agreed_price_usdc": "38000.00",
+      "lane": "Antwerp -> Cologne (live demo)",
       "allowed_surcharges": {}
     }
   },

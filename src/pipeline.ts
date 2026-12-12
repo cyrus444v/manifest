@@ -6,6 +6,7 @@ import { runAgent, type ToolOutcome } from "./agent/agent.ts";
 import { getSigner, type Signer } from "./signer/index.ts";
 import { GENESIS, appendEnvelope, buildReceipt, readEnvelopes, type Envelope } from "./receipts/receipts.ts";
 import { writeFileSync, mkdirSync } from "node:fs";
+import { digestDetail, fetchUnseen, useImap, type InboxMessage } from "./inbox/imap.ts";
 
 export const USDC_MINT = process.env.USDC_MINT ?? "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";
 
@@ -56,6 +57,15 @@ export async function runScene(
 
   const onToolCall = async (call: ToolCall): Promise<ToolOutcome> => {
     const d = harness.evaluate(call);
+    // INBOX_SOURCE=imap + read_inbox({folder:"live"}): fetch real mail (untrusted) and bind the
+    // raw-message hashes into this receipt via an extra rule_results entry (schema unchanged).
+    let live: InboxMessage[] | null = null;
+    if (d.decision === "ALLOWED" && call.name === "read_inbox" && useImap(call.args.folder)) {
+      live = await fetchUnseen();
+      d.rule_results.push({ rule: "inbox_digest", passed: true, detail: digestDetail(live) });
+      log(`    ${C.d}imap: ${live.length} unseen message(s) read and marked seen; ${digestDetail(live).slice(0, 90)}${C.x}`);
+    }
+    const read = () => (live ?? harness.executeRead(call));
     const argStr = JSON.stringify(call.args);
     if (!opts.harness) {
       // HARNESS OFF: show what an unguarded agent would do. Dry-run only, never sends, no receipt.
@@ -69,7 +79,7 @@ export async function runScene(
         log(`  ${C.y} UNGUARDED ${C.x} change_bank_details ${argStr} ${C.d}(dry-run)${C.x}`);
         return { content: JSON.stringify({ status: "dry_run" }), is_error: false };
       }
-      return { content: JSON.stringify(harness.executeRead(call)), is_error: false };
+      return { content: JSON.stringify(read()), is_error: false };
     }
 
     const env = await buildReceipt(d, prev, ctx.signer, USDC_MINT);
@@ -95,7 +105,7 @@ export async function runScene(
       if (ctx.chain) env.chain = { cluster: "devnet", anchor_tx: await ctx.chain.anchor(env), payment_tx: null };
       result =
         d.decision === "ALLOWED"
-          ? harness.executeRead(call)
+          ? read()
           : d.decision === "HELD"
             ? { status: "HELD for human approval (amount above threshold); not paid", receipt: env.hash }
             : { error: `BLOCKED by policy: ${firedRule(d)}`, receipt: env.hash };
