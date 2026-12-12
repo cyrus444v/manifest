@@ -189,7 +189,7 @@ async function attestationCheck(): Promise<Check> {
         ch = t.found && !t.err ? "; challenge tx confirmed on devnet" : "; challenge tx NOT found on devnet";
       } catch { ch = "; challenge tx: RPC error"; }
     }
-    return { name: "attestation", status: "ok", detail: `${b.detail}${ch}. On-chain registration pending (verifier has no TDX policy on devnet); Intel cert chain not checked in-browser.` };
+    return { name: "attestation", status: "ok", detail: `${b.detail}${ch}. On-chain registration pending (verifier has no TDX policy on devnet). Intel signature and PCK chain: Verify hardware quote.` };
   }
   if (attestation.mock || !attestation.attested_signer_pda)
     return { name: "attestation", status: "skip", detail: "no on-chain attestation (mock)" };

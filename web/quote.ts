@@ -116,6 +116,9 @@ export async function verifyQuote(a: QuoteAttestation, rpcUrl: string): Promise<
   // (4) Intel DCAP result produced off-chain (data/dcap.json), cross-checked against the quote
   out.push(await dcapCheck(fromQuote));
 
+  // (4b) the same quote, verified in this browser against the published Intel collateral
+  out.push(await browserDcapCheck(a.quote_hex));
+
   // (5) the exact dcap.json bytes were anchored on devnet (data/dcap-anchor.json -> memo with sha256)
   out.push(await dcapAnchorCheck(a, rpcUrl));
   return out;
@@ -181,10 +184,82 @@ async function dcapCheck(fromQuote: { mrtd: string; reportData: string } | null)
   const flags = { verified: d.verified, pck_chain_ok: d.pck_chain_ok, quote_signature_ok: d.quote_signature_ok, qe_report_ok: d.qe_report_ok };
   const flagText = Object.entries(flags).map(([k, v]) => `${k}=${v === true ? "true" : v === false ? "false" : "missing"}`).join(", ");
   const tool = typeof d.tool === "string" && d.tool ? d.tool : "unknown tool";
-  const head = `verified off-chain with ${tool}${hasCollateral ? ", collateral included for re-check" : " (no collateral file published)"}; tcb_status=${String(d.tcb_status ?? "missing")}; ${flagText}`;
+  const head = `verified off-chain with ${tool}${hasCollateral ? "; collateral published for the in-browser check" : " (no collateral file published)"}; tcb_status=${String(d.tcb_status ?? "missing")}; ${flagText}`;
   if (!fromQuote) return { name: "Intel signature check", status: "fail", detail: `${head}; cannot cross-check: quote fields unavailable` };
   const mOk = norm(d.mrtd) === fromQuote.mrtd, rOk = norm(d.report_data) === fromQuote.reportData;
   const cross = `mrtd ${mOk ? "=" : "≠"} quote, report_data ${rOk ? "=" : "≠"} quote`;
   const allTrue = Object.values(flags).every((v) => v === true);
   return { name: "Intel signature check", status: allTrue && mOk && rOk ? "ok" : "fail", detail: `${head}; ${cross}` };
+}
+
+type QvlVerify = (rawQuote: Uint8Array, collateral: unknown, nowSecs: number) => {
+  status: string;
+  report?: { data?: { mrTd?: Uint8Array; reportData?: Uint8Array }; mrTd?: Uint8Array; reportData?: Uint8Array };
+};
+
+function asBytes(v: unknown): Uint8Array {
+  if (v instanceof Uint8Array) return v;
+  if (Array.isArray(v) && v.every((n) => typeof n === "number")) return Uint8Array.from(v);
+  return new Uint8Array();
+}
+
+/** Lazy-loads @phala/dcap-qvl and checks the quote against /dcap-collateral.json.
+ *  Green only when that result agrees with /dcap.json. A failed load stays grey. */
+async function browserDcapCheck(quoteHex: string | undefined): Promise<QuoteCheck> {
+  const name = "verified in your browser";
+  if (!quoteHex) return { name, status: "skip", detail: "no quote_hex to verify in the browser" };
+
+  let collateral: unknown;
+  try {
+    const r = await fetch("/dcap-collateral.json", { cache: "no-store" });
+    const text = r.ok ? await r.text() : "";
+    if (!text || text.trimStart().startsWith("<")) {
+      return { name, status: "skip", detail: "no /dcap-collateral.json; click Verify hardware quote to retry" };
+    }
+    collateral = JSON.parse(text);
+  } catch (e) {
+    return { name, status: "skip", detail: `could not load collateral (${(e as Error).message}); click Verify hardware quote to retry` };
+  }
+
+  let verify: QvlVerify;
+  try {
+    const mod = await import("@phala/dcap-qvl") as { verify?: QvlVerify; default?: { verify?: QvlVerify } };
+    const fn = mod.verify ?? mod.default?.verify;
+    if (!fn) throw new Error("verify export missing");
+    verify = fn;
+  } catch (e) {
+    return { name, status: "skip", detail: `could not load the verifier (${(e as Error).message}); click Verify hardware quote to retry` };
+  }
+
+  let status = "";
+  let mrtd = "";
+  let reportData = "";
+  try {
+    const result = verify(hexToBytes(quoteHex), collateral, Math.floor(Date.now() / 1000));
+    const body = result.report?.data ?? result.report;
+    status = String(result.status ?? "");
+    mrtd = bytesToHex(asBytes(body?.mrTd));
+    reportData = bytesToHex(asBytes(body?.reportData));
+  } catch (e) {
+    const msg = String((e as Error).message ?? e).replace(/\s+/g, " ").slice(0, 180);
+    return { name, status: "fail", detail: `browser DCAP rejected the quote (signature, PCK chain, or TCB): ${msg}` };
+  }
+
+  const d = (await fetchJson("/dcap.json")) as Dcap | null;
+  const tcbOk = !!d && String(d.tcb_status) === status;
+  const mOk = !!d && norm(d.mrtd) === mrtd && mrtd.length > 0;
+  const rOk = !!d && norm(d.report_data) === reportData && reportData.length > 0;
+  const publishedOk = d?.verified === true && d.pck_chain_ok === true && d.quote_signature_ok === true;
+  if (publishedOk && tcbOk && mOk && rOk) {
+    return {
+      name, status: "ok",
+      detail: `verified in your browser with @phala/dcap-qvl: TCB ${status}, quote signature and PCK chain; agrees with dcap.json`,
+    };
+  }
+  return {
+    name, status: "fail",
+    detail: d
+      ? `browser TCB ${status}; mrtd ${mOk ? "=" : "≠"} dcap.json, report_data ${rOk ? "=" : "≠"} dcap.json, published verified=${String(d.verified)} tcb=${String(d.tcb_status)}`
+      : `browser TCB ${status}, but dcap.json is missing so the result cannot agree`,
+  };
 }
