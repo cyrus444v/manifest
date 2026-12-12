@@ -1,7 +1,7 @@
 # TASKS.md — claim before coding (see AGENTS.md). Format: id · owner · status · owns
 
 ## HANDOFF (rewrite at end of every session)
-- Done ui/polish (grok): demo3 flow is a wrapping layout with Walk me through it. Clicking a chain node opens that receipt. Published 17:15 London. Receipts unchanged, 22 lines, byte-identical. Backup: ~/hackathon/demo3-backup-171510.
+- Done ui/polish (grok): the hero chain runs downward and shows each receipt's real hash. Clicking a row opens that receipt. Published 17:23 London. Receipts unchanged, 22 lines, byte-identical. Backup: ~/hackathon/demo3-backup-172329.
 - Claims unchanged: this published run replayed scripted scene calls. AttestedSignerAccount registration is pending. Program Bb8dBf17… cannot be reused.
 - Not done: a fresh final program + TDX run. This laptop has no SSH to the TDX VM. Do not sed declare_id into a commit. Do not publish over demo3 after 17:40 London unless that run is verified.
 - Gotcha: publish:web rsyncs with --delete. PROGRAM_REQUIRE_TDX=1 turns a mock fallback into an error. Register the TDX key before emitting receipts.
