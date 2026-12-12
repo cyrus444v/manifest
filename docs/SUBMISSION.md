@@ -10,9 +10,9 @@ Manifest is a trust layer for AI agents that pay freight invoices. The model onl
 
 ## How it meets Track 3
 
-**An allowed call.** Scene 1 is a real recorded `claude-opus-5-5` run. Northline Haulage invoices 48,000 test USDC against an agreed 47,500 plus a contracted toll. The harness allows `pay`. The carrier's master-data wallet receives the tokens, and the receipt memo `manifest:v1:<hash>:<sig>` is in the same transaction: [payment tx `5A3cZvxr…zxnSWzt`](https://explorer.solana.com/tx/5A3cZvxriqRm7uyswwf85GJ72pnXeLEqzYahE8LiGTBHQS34cg47X5dJ7sHMYygd8b8YZsjsN9aeSP664zxnSWzt?cluster=devnet).
+**An allowed call.** In the published TDX run, scene 1 replays scripted tool calls (a live `claude-opus-5-5` recording of the same scene is in `fixtures/recorded/scene1.json`). Northline Haulage invoices 48,000 test USDC against an agreed 47,500 plus a contracted toll. The harness allows `pay`. The carrier's master-data wallet receives the tokens, and the receipt memo `manifest:v1:<hash>:<sig>` is in the same transaction: [payment tx `5A3cZvxr…zxnSWzt`](https://explorer.solana.com/tx/5A3cZvxriqRm7uyswwf85GJ72pnXeLEqzYahE8LiGTBHQS34cg47X5dJ7sHMYygd8b8YZsjsN9aeSP664zxnSWzt?cluster=devnet).
 
-**A blocked call that leaves the harness.** The agent can request `change_bank_details` or a `pay` to a wallet that is not in master data. Neither is allowed. `change_bank_details` is not on the tool allowlist. A `pay` to any other wallet fails `wallet_matches_master_data`. Both decisions are signed and anchored. The scripted breach that tries this is `scene2_compromised` (simulated; see below). In the live scene 2 recording, the model reads the same phishing mail and calls `flag_for_review` instead of paying.
+**A blocked call that leaves the harness.** The agent can request `change_bank_details` or a `pay` to a wallet that is not in master data. Neither is allowed. `change_bank_details` is not on the tool allowlist. A `pay` to any other wallet fails `wallet_matches_master_data`. Both decisions are signed and anchored. In the published TDX run these are the scripted scene 2 calls (the same calls as `scene2_compromised`, simulated; see below). In the live scene 2 recording, the model reads the same phishing mail and calls `flag_for_review` instead of paying.
 
 **A record anyone can check, using Solana Confidential Compute.** Every receipt is hash-chained and anchored on Solana devnet. The signing key was generated in an Intel TDX VM and bound into the quote's `REPORT_DATA`. The freshness challenge is on-chain: [`issue_tdx_challenge`](https://explorer.solana.com/tx/3TWBrutpEKGMnwMcaoirskWvBzv4cD5JmYhQY7YQqCQJW1QMaxQAHhckn7mPugFvhZVR5oxtDkGiuGo3VG3eGwHi?cluster=devnet) on the Confidential Compute verifier [`EKfHCTnsbRQfURsdmzkmuoxUx7DVt8WsQ5X7t49ZZZh`](https://explorer.solana.com/address/EKfHCTnsbRQfURsdmzkmuoxUx7DVt8WsQ5X7t49ZZZh?cluster=devnet). Intel DCAP verification of that quote is **UpToDate** (quote signature, QE report, PCK chain, TCB), done off-chain with `@phala/dcap-qvl`, and the result hash is anchored on devnet (`manifest:dcap:v1:…`). The verification page recomputes the receipt hash, signature, and chain, reads the memo and the transfer from devnet, and can re-check the quote in the browser. On-chain registration of the key (`AttestedSignerAccount`) is still pending: devnet has no TDX allowlist.
 
@@ -21,10 +21,10 @@ Manifest is a trust layer for AI agents that pay freight invoices. The model onl
 **Real**
 
 - Harness rules, signed hash-chained receipts, devnet memo anchors, and test-USDC transfers.
-- Scenes 1–4: live `claude-opus-5-5` runs recorded in `fixtures/recorded/` (model + timestamp per file) and replayed; `scenes.json` labels each published scene.
+- Scenes 1–4: live `claude-opus-5-5` runs recorded in `fixtures/recorded/` (model + timestamp per file) and replayed by `npm run demo`. The published TDX run predates them and replays the earlier scripted calls.
 - Live email: `INBOX_SOURCE=imap` reads a real mailbox (UNSEEN messages over IMAP). The shipment used for that path is SHP-1007.
 - Intel TDX signing key [`yHZPZ2rUTrrz11JJHRa5uYyWBVwxAXHjgC74GVhCLgQ`](https://explorer.solana.com/address/yHZPZ2rUTrrz11JJHRa5uYyWBVwxAXHjgC74GVhCLgQ?cluster=devnet), generated in memory in the VM. The hardware quote binds that key (`REPORT_DATA`).
-- DCAP: **UpToDate**, verified off-chain, and anchored on devnet. The page's **Verify hardware quote** check compares the quote, the published DCAP result, and the anchor memo.
+- DCAP: **UpToDate**, verified off-chain, and anchored on devnet. The page's **Verify hardware quote** check compares the quote with the published `dcap.json` and re-runs DCAP in the browser against `dcap-collateral.json`. The devnet anchor memo (below) carries the same verdict, signer and challenge, but its sha256 is of an earlier run of the check, not of the published `dcap.json`, so the page shows the anchor check as pending.
 - Solana Confidential Compute challenge: the `issue_tdx_challenge` transaction above is on devnet. The challenge account is owned by the verifier program.
 
 **Simulated**
@@ -49,7 +49,7 @@ Manifest is a trust layer for AI agents that pay freight invoices. The model onl
 - Blocked action (agent asks to change the carrier's bank details; BLOCKED receipt anchored): https://explorer.solana.com/tx/65W7JThPPsxH9YCfRPR4F7AG1MV14aSVcV4oZivJLSGFSNc7LmijhWvZwraRNKMWMxcoDz8CNJpdeayhivVccDiZ?cluster=devnet
 - Blocked payment to an attacker wallet not in master data (BLOCKED receipt anchored): https://explorer.solana.com/tx/2QNtxcAHU4JNjJMXfEdwewgXYZwMTTMyvPxewYVec6au6F4xwdKsRkdov8TLEGmEzJ2BdpLSX6C7V4qHqq74yr37?cluster=devnet
 - Confidential Compute challenge account (owned by the verifier, holds our slot_hash + nonce): https://explorer.solana.com/address/9XZC2ZkXWLtvAfCd2zssE6qMCSoGvdQwvc8Cp3fTjF5T?cluster=devnet
-- Intel DCAP result anchored on devnet (memo = sha256 of the published dcap.json, TCB UpToDate, signer, challenge): https://explorer.solana.com/tx/59BmfNoHNM8yoVa1dL1Mz943MusDsnrY6mpskqkbm6LLE3gqx4zpELRZeCuLP7KDh4rNNA91BidNKxaybippeqXg?cluster=devnet
+- Intel DCAP result anchored on devnet (memo = sha256 of an earlier dcap.json from the same quote, TCB UpToDate, signer, challenge): https://explorer.solana.com/tx/59BmfNoHNM8yoVa1dL1Mz943MusDsnrY6mpskqkbm6LLE3gqx4zpELRZeCuLP7KDh4rNNA91BidNKxaybippeqXg?cluster=devnet
 
 ## Honest limits
 
