@@ -6,7 +6,12 @@
 - tamper demo (offline data): `sed -i '' '4s/"amount_usdc":"4\.80","mint"/"amount_usdc":"9.80","mint"/' data/receipts.jsonl` then Reload. web typecheck: `npx tsc -p web/tsconfig.json`.
 - claude: M2 verified on devnet: scene1 paid 4.80 USDC to Northline (tx 35iVG7eAmsd1i5Ro…, transfer+memo in one tx), scene2 BLOCKED x2 anchored. Wallets funded; keys in .keys/ on Vladimir's laptop only.
 - run: offline `rm -rf data && for s in scene1 scene2 scene3; do AGENT=replay CHAIN=off npm run agent -- $s; done`; devnet `CHAIN=devnet npm run agent -- scene1` (then scene2/scene3).
-- in progress (Vladimir): Intel TDX VM (docs/HANDOFF-vladimir.md). Proposed, needs team OK: "Cheques, not keys" (docs/INNOVATION-cheques-not-keys.md, T7).
+- TDX VM `manifest-tdx` RUNNING (GCP project website-remaster-515115, us-central1-a, c3-standard-4, hackathon credits). TEST-vm steps 1-4 PASS:
+  dmesg "Intel TDX", provider tdx_guest, quote 8000 bytes, REPORT_DATA matches YES, issue_tdx_challenge live on devnet
+  (tx 27aE6mRPkGiH9UYVmahqz5Kn9ZWXYe8ZHMvFuafUXn3NVgP9nmLQ8a2czHGi7UGgYb4HSPsR2jDck6XCmEdnMZHr, success). VM payer AwJr4DEZ… has 0.5 SOL.
+  Step 5 (register) not implemented; source-5 BackendPolicy PDA missing -> ask mentors. STOP THE VM after the demo:
+  `gcloud compute instances stop manifest-tdx --zone=us-central1-a`
+- Proposed, needs team OK: "Cheques, not keys" (docs/INNOVATION-cheques-not-keys.md, T7).
 - next free: T5 (npm run demo + README + backup video). Attestation PDA layout still unknown (T4).
 
 ## T1 M1 receipts + MockSigner + harness — claude — done
