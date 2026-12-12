@@ -35,7 +35,7 @@ All links are from the final run (Dec 12, 16:40 UTC) on the Intel TDX VM: live `
 **Pending**
 
 - Confidential Compute registration (`AttestedSignerAccount`): the devnet verifier has no TDX `BackendPolicy`; the ComputeWorks SolanaKit README notes no TDX enrolment has been demonstrated upstream.
-- OS-level sandbox (`scripts/sandbox/`): scripted, but its egress allow-list blocks DNS, so the final run used the process split without it.
+- OS-level sandbox (`scripts/sandbox/` on branch `claude/T23-sandbox-carrier`, not on main): scripted, but its egress allow-list blocks DNS, so the final run used the process split without it.
 
 ## Links
 
