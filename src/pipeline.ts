@@ -6,6 +6,7 @@ import { runAgent, type ToolOutcome } from "./agent/agent.ts";
 import { getSigner, type Signer } from "./signer/index.ts";
 import { GENESIS, appendEnvelope, buildReceipt, readEnvelopes, type Envelope } from "./receipts/receipts.ts";
 import { writeFileSync, mkdirSync } from "node:fs";
+import { RISK_TIERS, WINDOW_S, cancelWindow, killed, riskTier } from "./harness/risk.ts";
 import { authDetail, authOk, digestDetail, fetchUnseen, useImap, type InboxMessage } from "./inbox/imap.ts";
 
 export const USDC_MINT = process.env.USDC_MINT ?? "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";
@@ -98,6 +99,26 @@ export async function runScene(
       return { content: JSON.stringify(read()), is_error: false };
     }
 
+    // RISK_TIERS=1: kill switch, then instant vs cancel-window. A stop turns the decision into
+    // BLOCKED with the stopping rule as the fired rule (frozen receipt contract unchanged).
+    if (RISK_TIERS && d.decision === "ALLOWED" && call.name === "pay") {
+      if (killed()) {
+        d.rule_results.push({ rule: "kill_switch", passed: false, detail: "treasury owner kill switch is ON: all payments stopped" });
+        d.decision = "BLOCKED";
+      } else {
+        const t = riskTier(call.args as Record<string, any>, readEnvelopes());
+        d.rule_results.push({ rule: "risk_tier", passed: true, detail: `${t.tier}: ${t.reasons.join("; ")}` });
+        if (t.tier === "window") {
+          log(`  ${C.y} WINDOW ${C.x} ${call.args.invoice_id}: ${t.reasons.join("; ")}; owner can cancel for ${WINDOW_S}s  ${C.d}(npx tsx scripts/cancel.ts ${call.args.invoice_id})${C.x}`);
+          const out = await cancelWindow(String(call.args.invoice_id), (left) => log(`    ${C.d}cancel window: ${left}s left${C.x}`));
+          if (out === "released") d.rule_results.push({ rule: "cancel_window", passed: true, detail: `no cancel within ${WINDOW_S}s: released` });
+          else {
+            d.rule_results.push({ rule: out === "killed" ? "kill_switch" : "owner_cancelled", passed: false, detail: out === "killed" ? "kill switch turned ON during the cancel window" : `treasury owner cancelled within the ${WINDOW_S}s window` });
+            d.decision = "BLOCKED";
+          }
+        }
+      }
+    }
     const env = await buildReceipt(d, prev, ctx.signer, USDC_MINT);
     let result: unknown;
     if (d.decision === "ALLOWED" && call.name === "pay") {

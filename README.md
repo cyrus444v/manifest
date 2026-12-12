@@ -58,6 +58,19 @@ AI agents are moving into accounts payable. An agent that reads carrier emails a
 
 The agent never gets a key. After the rules pass, the harness signs a payee- and amount-bound, expiring Solana transaction with the receipt embedded, and hands it to the agent to submit. A leaked cheque can only pay the right carrier the right amount, once. Details: [docs/INNOVATION-cheques-not-keys.md](docs/INNOVATION-cheques-not-keys.md).
 
+## Trust layer: "you don't lose the money" (implemented, opt-in)
+
+Users don't trust a cipher, they trust a bounded, visible, reversible worst case. Four pieces:
+
+| Piece | How | Try it |
+|---|---|---|
+| **Email origin (DKIM/DMARC)** | Every live invoice email is checked against the carrier domain's DKIM key in DNS; the result is in the signed `read_inbox` receipt (`email_auth`). `REQUIRE_DKIM=1` withholds spoofed mail from the model. | `node --import tsx --test test/emailauth.test.ts` |
+| **Worst case today** | The page computes, in the browser, the most a fully compromised agent could still pay: open contracts capped at agreed price + allowed surcharges, only master-data wallets, nothing above the approval threshold, nothing twice. | page, "WORST CASE TODAY" panel |
+| **Risk tiers + cancel window + kill switch** | `RISK_TIERS=1`: a known carrier wallet at contract price pays instantly; a first payment, a large amount or surcharges wait `CANCEL_WINDOW_S` (default 45 s) and the treasury owner can cancel. Money is never frozen: a risky payment is just not sent yet. A stop becomes a BLOCKED receipt (`owner_cancelled` / `kill_switch`). | `npx tsx scripts/cancel.ts <invoice>` · `--kill` · `--unkill` |
+| **Carrier bonds** | Each carrier backs its invoices with a test-USDC bond on devnet; proven fraud or error is slashed to the treasury with a memo citing the evidence receipt. The page reads bond balances from devnet and shows how much of each carrier's exposure is recoverable. | `npx tsx scripts/bond.ts deposit` · `slash <CAR> <amt> <receipt hash>` · `status` |
+
+Honest limits: the cancel window and kill switch are enforced by the harness (inside TDX), and devnet bond accounts are held by operator keys. The production version moves all three into the Manifest program (T13): escrow-free delayed release, an owner-only `pause`, and bond PDAs that release only to the treasury on a proven claim.
+
 ## Demo (5 minutes)
 
 ```sh

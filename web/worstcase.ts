@@ -36,7 +36,19 @@ export async function renderWorstCase(el: HTMLElement, master: Master, receipts:
   const mint = receipts.find((r) => r.payment?.mint)?.payment?.mint ?? null;
   draw(el, master, w, null, opts.bonds ?? null);
   const bal = opts.treasuryOwner && mint ? await tokenBalance(opts.rpc, opts.treasuryOwner, mint) : null;
-  if (bal) draw(el, master, w, bal, opts.bonds ?? null);
+  // bonds: read each bond account's balance from devnet instead of trusting bonds.json
+  let bonds = opts.bonds ?? null;
+  if (bonds) {
+    const live: Record<string, { amount_usdc: string; account?: string; onchain?: boolean }> = {};
+    for (const [c, b] of Object.entries(bonds)) {
+      try {
+        const r = await rpc(opts.rpc, "getTokenAccountBalance", [b.account, { commitment: "confirmed" }]);
+        live[c] = { ...b, amount_usdc: String(r?.value?.uiAmountString ?? b.amount_usdc), onchain: !!r?.value };
+      } catch { live[c] = b; }
+    }
+    bonds = live;
+  }
+  if (bal || bonds) draw(el, master, w, bal, bonds);
 }
 
 function draw(el: HTMLElement, master: Master, w: ReturnType<typeof worstCase>, bal: number | null, bonds: Record<string, { amount_usdc: string }> | null) {
@@ -45,7 +57,7 @@ function draw(el: HTMLElement, master: Master, w: ReturnType<typeof worstCase>, 
   const bondLine = opts.bonds
     ? Object.entries(w.perCarrier).map(([c, x]) => {
         const b = n(opts.bonds?.[c]?.amount_usdc);
-        return `${esc(master.carriers[c]?.name ?? c)}: exposure ${fmt(x)}, bond ${fmt(b)} USDC${b ? ` (${Math.min(100, (b / x) * 100).toFixed(0)}% recoverable if the carrier cheats)` : ""}`;
+        return `${esc(master.carriers[c]?.name ?? c)}: exposure ${fmt(x)}, bond ${fmt(b)} USDC${(opts.bonds?.[c] as any)?.onchain ? " (read from devnet)" : ""}${b ? ` (${Math.min(100, (b / x) * 100).toFixed(0)}% recoverable if the carrier cheats)` : ""}`;
       }).join("<br>")
     : "";
   el.innerHTML = `
