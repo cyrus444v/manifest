@@ -7,7 +7,7 @@ use anchor_spl::token::{self, Mint, Token, TokenAccount, Transfer};
 use anchor_spl::associated_token::get_associated_token_address;
 use solana_instructions_sysvar::{load_current_index_checked, load_instruction_at_checked};
 
-declare_id!("Akkj3BZmHRyMdpXiqic9TrxbwVhX6ShGU9YHpuV3ZLET");
+declare_id!("Bb8dBf17ikGc8XNrS8kMXob56SBHUuNsEhzbrWrLMY9z");
 
 const CONFIG_SEED: &[u8] = b"config";
 const VAULT_SEED: &[u8] = b"vault";

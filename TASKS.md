@@ -121,3 +121,4 @@ owns: programs/, src/solana/program.ts, scripts/deploy-program.ts, CHAIN=program
 - Anchor program: signature introspection, receipt chain, allowlisted recipient, contract amount cap, duplicate invoice guard, vault USDC transfer, optional attestation PDA, authority key rotation.
 - Deploy and seed devnet; run scene1 and scene2 through CHAIN=program by 15:15 UTC. Preserve CHAIN=off and CHAIN=devnet.
 - If the deadline is reached first, push the compiling work and document the blocker.
+- Priority 1 done: program Bb8dBf17ikGc8XNrS8kMXob56SBHUuNsEhzbrWrLMY9z paid scene1 48,000 test USDC in tx 5FYxRw3N11m8C6kH5dk73cUQprB7t39RVqKsCDftfsDcXgQaqNrUdZWKwcTm2u8kxcB8M8xMngYTSEiqq3Z4DU3t; invoice PDA exists and vault fell to 952,000.

@@ -53,9 +53,9 @@ test("devnet ALLOWED payment reaches vault transfer with valid policy accounts",
   const prev = Buffer.from(config.data.subarray(72, 104)).toString("hex");
   const decision: Decision = {
     decision: "ALLOWED", tool: "pay",
-    args: { invoice_id: "INV-NL-2041", carrier_id: "CAR-NORTHLINE", shipment_id: "SHP-1001", recipient_wallet: NORTHLINE, amount_usdc: "4.80" },
+    args: { invoice_id: "INV-NL-2041", carrier_id: "CAR-NORTHLINE", shipment_id: "SHP-1001", recipient_wallet: NORTHLINE, amount_usdc: "48000.00" },
     rule_results: [], invoice_id: "INV-NL-2041", carrier_id: "CAR-NORTHLINE",
-    transfer: { recipient: NORTHLINE, amount_base_units: "4800000", amount_usdc: "4.80" },
+    transfer: { recipient: NORTHLINE, amount_base_units: "48000000000", amount_usdc: "48000.00" },
   };
   const envelope = await buildReceipt(decision, prev, new MockSigner(), MINT);
   const ed = Ed25519Program.createInstructionWithPublicKey({
@@ -71,7 +71,7 @@ test("devnet ALLOWED payment reaches vault transfer with valid policy accounts",
   const simulated = await conn.simulateTransaction(tx, { sigVerify: true });
   const vaultBalance = BigInt((await conn.getTokenAccountBalance(vaultPda())).value.amount);
   const logs = (simulated.value.logs ?? []).join("\n");
-  if (vaultBalance >= 4_800_000n) assert.equal(simulated.value.err, null, logs);
+  if (vaultBalance >= 48_000_000_000n) assert.equal(simulated.value.err, null, logs);
   else {
     assert.ok(simulated.value.err, "empty vault should reject a payment");
     assert.match(logs, /insufficient funds/i);
@@ -120,13 +120,13 @@ test("devnet program rejects wrong signer, broken chain, attacker recipient, ove
     assert.match((simulated.value.logs ?? []).join("\n"), expected, label);
   }
 
-  await probe("wrong signer", other, prev, NORTHLINE, "4800000", "INV-WRONG-SIGNER", /WrongSigner/);
-  await probe("broken chain", real, "ff".repeat(32), NORTHLINE, "4800000", "INV-BROKEN-CHAIN", /BrokenChain/);
+  await probe("wrong signer", other, prev, NORTHLINE, "48000000000", "INV-WRONG-SIGNER", /WrongSigner/);
+  await probe("broken chain", real, "ff".repeat(32), NORTHLINE, "48000000000", "INV-BROKEN-CHAIN", /BrokenChain/);
   // Demo attack: a real harness key signs an ALLOWED-looking receipt to an attacker wallet.
-  await probe("attacker recipient", real, prev, fee.publicKey.toBase58(), "4800000", "INV-ATTACKER", /WrongRecipient/);
-  await probe("overpay", real, prev, NORTHLINE, "6000000", "INV-OVERPAY", /Overpay/);
+  await probe("attacker recipient", real, prev, fee.publicKey.toBase58(), "48000000000", "INV-ATTACKER", /WrongRecipient/);
+  await probe("overpay", real, prev, NORTHLINE, "60000000000", "INV-OVERPAY", /Overpay/);
   if (scene1Paid) {
-    await probe("double pay", real, prev, NORTHLINE, "4800000", "INV-NL-2041", /AlreadyPaid/);
+    await probe("double pay", real, prev, NORTHLINE, "48000000000", "INV-NL-2041", /AlreadyPaid/);
   } else {
     t.diagnostic("double-pay probe pending scene1 on-chain payment");
   }

@@ -24,8 +24,8 @@ if (RPC_URL !== "https://api.devnet.solana.com" && !/devnet/i.test(RPC_URL)) {
   throw new Error("T12 deploy script is devnet-only; set RPC_URL to a devnet endpoint");
 }
 const feePath = feePayerPath();
-const programKeyPath = process.env.MANIFEST_PROGRAM_KEYPAIR ?? ".keys/manifest-program.json";
-const bufferKeyPath = process.env.MANIFEST_BUFFER_KEYPAIR ?? ".keys/manifest-buffer.json";
+const programKeyPath = process.env.MANIFEST_PROGRAM_KEYPAIR ?? ".keys/manifest-program-t13.json";
+const bufferKeyPath = process.env.MANIFEST_BUFFER_KEYPAIR ?? ".keys/manifest-buffer-t13.json";
 if (!existsSync(programKeyPath)) throw new Error(`Missing program keypair at ${programKeyPath}`);
 if (!existsSync(bufferKeyPath)) throw new Error(`Missing deployment buffer keypair at ${bufferKeyPath}`);
 const programKey = loadKeypair(programKeyPath);
@@ -113,7 +113,7 @@ await send("treasury ATA", [createAssociatedTokenAccountIdempotentInstruction(
   fee.publicKey, treasuryAta, treasury.publicKey, mint,
 )]);
 const balance = BigInt((await conn.getTokenAccountBalance(treasuryAta)).value.amount);
-const desired = toBaseUnits(process.env.VAULT_FUND_USDC ?? "10.00");
+const desired = toBaseUnits(process.env.VAULT_FUND_USDC ?? "1000000.00");
 const vaultBalance = BigInt((await conn.getTokenAccountBalance(vaultPda())).value.amount);
 const needed = desired > vaultBalance ? desired - vaultBalance : 0n;
 if (needed > 0n && balance >= needed) {
