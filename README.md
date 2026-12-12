@@ -1,10 +1,14 @@
 # Manifest
 
-**A trust layer for AI agents that move money.** First use case: freight payments.
+🏆 **1st place, Track 3: Verifiable AI Agents** at ComputeWorks London (Solana, Dec 12 2026).
+
+**An AI agent that can pay, but holds no money and no keys.** First use case: freight invoices.
+
+The model only asks to pay. A deterministic harness inside Intel TDX checks the wallet, the delivery proof, the contract price and the sender's email signature, then issues a single-use Solana payment locked to one wallet and one amount. Every decision, allowed or blocked, is a signed receipt anchored on Solana that anyone can verify in their browser.
 
 A cargo manifest lists everything on board. Manifest lists everything your AI agent does, and anyone can verify it.
 
-Built at ComputeWorks (London, Dec 12) for **Track 3: Verifiable AI Agents (powered by Solana)**.
+Built in one day by Cyrus Lang and Vlad Kalmykov at ComputeWorks (London, Dec 12) for **Track 3: Verifiable AI Agents (powered by Solana)**.
 
 ## Verify it yourself
 
