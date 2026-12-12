@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Manifest · receipt verification</title>
+  <style>
+    :root { --green:#16794a; --green-bg:#e3f5ea; --red:#b42318; --red-bg:#fde8e6; --yellow:#8a5a00; --yellow-bg:#fff4cc; --grey:#667085; --line:#e4e7ec; }
+    * { box-sizing: border-box; }
+    body { font: 15px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; margin: 0; color: #1d2939; background: #f8f9fb; }
+    header { padding: 20px 28px 8px; display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+    h1 { font-size: 22px; margin: 0; }
+    header p { margin: 0; color: var(--grey); flex: 1; }
+    main { padding: 0 28px 40px; }
+    code { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
+    button { font: inherit; padding: 6px 12px; border: 1px solid #c0c6d0; border-radius: 6px; background: #fff; cursor: pointer; }
+    button:hover { background: #eef1f5; }
+    .panel { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; margin: 12px 0; }
+    .badge { display: inline-block; font-weight: 700; padding: 4px 10px; border-radius: 6px; margin-right: 10px; letter-spacing: .03em; }
+    .badge.mock { background: var(--red); color: #fff; }
+    .badge.genuine { background: var(--green); color: #fff; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 8px 0 0; }
+    dt { color: var(--grey); }
+    dd { margin: 0; }
+    #counters { display: flex; gap: 12px; flex-wrap: wrap; margin: 12px 0; }
+    .counter { padding: 10px 16px; border-radius: 10px; font-weight: 600; min-width: 150px; }
+    .counter b { font-size: 28px; display: block; line-height: 1.1; }
+    .counter small { display: block; font-weight: 400; font-size: 12px; }
+    .counter.allowed { background: var(--green-bg); color: var(--green); }
+    .counter.blocked { background: var(--red-bg); color: var(--red); }
+    .counter.held { background: var(--yellow-bg); color: var(--yellow); }
+    .counter.intact { background: #fff; border: 2px solid var(--green); color: var(--green); }
+    .counter.tamper { background: var(--red); color: #fff; }
+    .banner { padding: 12px 16px; border-radius: 8px; font-weight: 700; background: var(--red); color: #fff; font-size: 16px; }
+    .banner.ok { background: var(--green-bg); color: var(--green); font-weight: 600; font-size: 15px; }
+    table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-top: 12px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { background: #f2f4f7; font-size: 13px; color: var(--grey); font-weight: 600; }
+    tr.held-row td { background: #fffcf0; }
+    tr.bad td { background: var(--red-bg) !important; }
+    tr.bad td:first-child { box-shadow: inset 5px 0 0 var(--red); }
+    tr.detail td { background: #fafbfc; border-top: 0; }
+    .chip { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
+    .chip.allowed { background: var(--green); color: #fff; }
+    .chip.blocked { background: var(--red); color: #fff; }
+    .chip.held { background: #f5c518; color: #3d2a00; }
+    .chip.invalid { background: #101828; color: #fff; }
+    .amount { font-weight: 700; }
+    .surch { color: var(--yellow); }
+    .why { margin-top: 4px; color: var(--red); }
+    .held-row .why { color: var(--yellow); }
+    .held-why { font-weight: 600; }
+    .dim { color: var(--grey); font-size: 13px; }
+    .pills { white-space: nowrap; }
+    .pill { display: inline-block; font-size: 12px; padding: 2px 7px; border-radius: 5px; margin: 0 3px 3px 0; font-weight: 600; }
+    .pill.ok { background: var(--green-bg); color: var(--green); }
+    .pill.fail { background: var(--red); color: #fff; }
+    .pill.skip { background: #f2f4f7; color: var(--grey); font-weight: 400; }
+    .pill.pending { background: #eef4ff; color: #3538cd; }
+    .actions, .tool { white-space: nowrap; }
+    .tool code { word-break: normal; }
+    .actions a { margin-left: 8px; }
+    .check { padding: 2px 0; }
+    .check.ok { color: var(--green); }
+    .check.fail { color: var(--red); font-weight: 600; }
+    .check.skip, .check.pending { color: var(--grey); }
+    .empty { text-align: center; padding: 30px; color: var(--grey); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Manifest · receipt verification</h1>
+    <p>Every decision of the payment harness, verified in your browser: hash, signature, hash chain, devnet anchor.</p>
+    <button id="reload">Reload</button>
+    <button id="verify-all">Verify all</button>
+  </header>
+  <main>
+    <section class="panel" id="attestation">loading…</section>
+    <section id="counters"></section>
+    <section id="banner"></section>
+    <table>
+      <thead><tr><th>#</th><th>time</th><th>decision</th><th>tool</th><th>details · rule that fired</th><th>checks</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </main>
+  <script type="module" src="/main.ts"></script>
+</body>
+</html>

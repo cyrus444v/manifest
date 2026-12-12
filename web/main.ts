@@ -1,0 +1,266 @@
+// Manifest verification page: everything is checked client-side.
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex, hexToBytes, utf8ToBytes } from "@noble/hashes/utils.js";
+import nacl from "tweetnacl";
+import bs58 from "bs58";
+import { canonicalize } from "../src/receipts/canonical.ts";
+import { accountExists, fetchTx } from "./chain.ts";
+import master from "../fixtures/masterdata.json";
+
+const RPC: string = import.meta.env.VITE_RPC_URL ?? "https://api.devnet.solana.com";
+const GENESIS = "0".repeat(64);
+
+type Decision = "ALLOWED" | "BLOCKED" | "HELD";
+type Receipt = {
+  version: 1; receipt_id: string; ts: string; decision: Decision; tool: string; args: Record<string, any>;
+  rule_results: { rule: string; passed: boolean; detail: string }[];
+  invoice_id: string | null; carrier_id: string | null; prev_receipt_hash: string;
+  payment: { recipient: string; amount_base_units: string; amount_usdc: string; mint: string } | null;
+};
+type Envelope = {
+  receipt: Receipt; hash: string; sig: string; signer_pubkey: string; attestation_mock: boolean;
+  chain: { cluster: "devnet"; anchor_tx: string | null; payment_tx: string | null } | null;
+};
+type Attestation = {
+  mock: boolean; kind: string; enclave_mode: string; signer_pubkey: string; verifier_program: string;
+  attested_signer_pda: string | null; measurement: string | null; expires_unix: number | null;
+  created_at: string; fallback_reason?: string; note: string;
+};
+type Status = "ok" | "fail" | "skip" | "pending";
+type Check = { name: string; status: Status; detail: string };
+type Row = { line: number; env: Envelope | null; parseError?: string; recomputed: string | null; checks: Check[] };
+
+const $ = (sel: string) => document.querySelector(sel) as HTMLElement;
+const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const short = (s: string | null | undefined, n = 6) => (s && s.length > 2 * n + 1 ? `${s.slice(0, n)}…${s.slice(-n)}` : (s ?? ""));
+const carriers = (master as any).carriers as Record<string, { name: string }>;
+
+let attestation: Attestation | null = null;
+let rows: Row[] = [];
+let attestCheck: Check | null = null;
+
+async function load() {
+  const [attRes, recRes] = await Promise.all([
+    fetch("/attestation.json", { cache: "no-store" }),
+    fetch("/receipts.jsonl", { cache: "no-store" }),
+  ]);
+  attestation = attRes.ok ? await attRes.json().catch(() => null) : null;
+  const text = recRes.ok ? await recRes.text() : "";
+  // Vite answers unknown paths with index.html; treat that as "no data".
+  const lines = text.trimStart().startsWith("<") ? [] : text.split("\n").filter((l) => l.trim());
+  rows = lines.map((l, i) => {
+    try {
+      const env = JSON.parse(l) as Envelope;
+      let recomputed: string | null = null;
+      try { recomputed = bytesToHex(sha256(utf8ToBytes(canonicalize(env.receipt)))); } catch { /* stays null */ }
+      return { line: i + 1, env, recomputed, checks: [] };
+    } catch (e) {
+      return { line: i + 1, env: null, parseError: (e as Error).message, recomputed: null, checks: [] };
+    }
+  });
+  rows.forEach((r, i) => (r.checks = offlineChecks(r, rows[i - 1])));
+  attestCheck = null;
+  render();
+}
+
+// Checks 1-3: run automatically on every load, no network needed.
+function offlineChecks(r: Row, prev: Row | undefined): Check[] {
+  if (!r.env) return [{ name: "parse", status: "fail", detail: `line ${r.line} is not valid JSON: ${r.parseError}` }];
+  const e = r.env;
+  const hashOk = r.recomputed === e.hash;
+  const hash: Check = {
+    name: "hash",
+    status: hashOk ? "ok" : "fail",
+    detail: hashOk
+      ? `sha256(canonical(receipt)) = ${short(e.hash, 10)}`
+      : `TAMPERED: receipt content hashes to ${short(r.recomputed, 10)}, envelope says ${short(e.hash, 10)}`,
+  };
+
+  let sigOk = false;
+  try { sigOk = nacl.sign.detached.verify(hexToBytes(e.hash), bs58.decode(e.sig), bs58.decode(e.signer_pubkey)); } catch { /* invalid encoding */ }
+  const keyOk = !!attestation && e.signer_pubkey === attestation.signer_pubkey;
+  const sig: Check = {
+    name: "signature",
+    status: sigOk && keyOk ? "ok" : "fail",
+    detail: !sigOk
+      ? "Ed25519 signature does NOT verify over the hash"
+      : keyOk
+        ? `Ed25519 valid, signed by attested key ${short(e.signer_pubkey)}`
+        : `valid signature, but key ${short(e.signer_pubkey)} is not the attested signer ${short(attestation?.signer_pubkey)}`,
+  };
+
+  let link: Check;
+  const want = e.receipt.prev_receipt_hash;
+  if (!prev) {
+    link = want === GENESIS
+      ? { name: "chain link", status: "ok", detail: "first receipt, prev = 0…0 (genesis)" }
+      : { name: "chain link", status: "fail", detail: `first receipt must point to genesis, points to ${short(want, 10)}` };
+  } else if (!prev.env) {
+    link = { name: "chain link", status: "fail", detail: `previous line ${prev.line} is unreadable` };
+  } else if (want !== prev.env.hash) {
+    link = { name: "chain link", status: "fail", detail: `prev_receipt_hash ${short(want, 10)} ≠ row ${prev.line} hash ${short(prev.env.hash, 10)}` };
+  } else if (want !== prev.recomputed) {
+    link = { name: "chain link", status: "fail", detail: `BROKEN: row ${prev.line} was altered after this receipt was chained to it` };
+  } else {
+    link = { name: "chain link", status: "ok", detail: `prev = row ${prev.line} hash ${short(want, 10)}` };
+  }
+
+  const anchor: Check = e.chain?.anchor_tx
+    ? { name: "on-chain", status: "pending", detail: "click Verify to fetch the devnet transaction" }
+    : { name: "on-chain", status: "skip", detail: "not anchored (run had CHAIN=off): no on-chain check" };
+  return [hash, sig, link, anchor];
+}
+
+// Check 4: memo + USDC transfer on devnet.
+async function anchorCheck(e: Envelope): Promise<Check> {
+  const sigTx = e.chain?.anchor_tx;
+  if (!sigTx) return { name: "on-chain", status: "skip", detail: "not anchored (run had CHAIN=off): no on-chain check" };
+  try {
+    const tx = await fetchTx(RPC, sigTx);
+    if (!tx.found) return { name: "on-chain", status: "fail", detail: `tx ${short(sigTx)} not found on devnet` };
+    if (tx.err) return { name: "on-chain", status: "fail", detail: `tx failed on chain: ${JSON.stringify(tx.err)}` };
+    const want = `manifest:v1:${e.hash}:${e.sig}`;
+    if (!tx.memos.includes(want))
+      return { name: "on-chain", status: "fail", detail: `memo mismatch: on chain ${tx.memos.map((m) => short(m, 20)).join(", ") || "(no memo)"}` };
+    let detail = "memo on devnet = manifest:v1:<hash>:<sig>";
+    const p = e.receipt.payment;
+    if (p) {
+      const t = tx.transfers.find((t) => t.amountBaseUnits === p.amount_base_units && (!t.destinationOwner || t.destinationOwner === p.recipient));
+      if (!t) return { name: "on-chain", status: "fail", detail: `memo ok, but no USDC transfer of ${p.amount_usdc} to ${short(p.recipient)} in tx` };
+      detail += `; USDC transfer ${p.amount_usdc} to ${short(t.destinationOwner ?? t.destination)}`;
+    }
+    return { name: "on-chain", status: "ok", detail };
+  } catch (err) {
+    return { name: "on-chain", status: "fail", detail: `RPC error: ${(err as Error).message}` };
+  }
+}
+
+// Check 5: attestation record.
+async function attestationCheck(): Promise<Check> {
+  if (!attestation) return { name: "attestation", status: "fail", detail: "no /attestation.json" };
+  if (attestation.mock || !attestation.attested_signer_pda)
+    return { name: "attestation", status: "skip", detail: "no on-chain attestation (mock)" };
+  try {
+    const a = await accountExists(RPC, attestation.attested_signer_pda);
+    if (!a.exists) return { name: "attestation", status: "fail", detail: `PDA ${short(attestation.attested_signer_pda)} not found on devnet` };
+    const exp = attestation.expires_unix ? new Date(attestation.expires_unix * 1000).toISOString() : "n/a";
+    return { name: "attestation", status: "ok", detail: `PDA exists (${a.bytes} bytes); measurement ${short(attestation.measurement, 8)}, expires ${exp}` };
+  } catch (err) {
+    return { name: "attestation", status: "fail", detail: `RPC error: ${(err as Error).message}` };
+  }
+}
+
+async function verifyRow(i: number) {
+  const r = rows[i];
+  if (!r?.env) return;
+  r.checks = offlineChecks(r, rows[i - 1]);
+  r.checks[3] = { ...r.checks[3], status: r.env.chain?.anchor_tx ? "pending" : "skip", detail: r.env.chain?.anchor_tx ? "fetching…" : r.checks[3].detail };
+  openRows.add(i);
+  render();
+  const [anchor, att] = await Promise.all([anchorCheck(r.env), attestCheck ?? attestationCheck()]);
+  attestCheck = att;
+  r.checks[3] = anchor;
+  render();
+}
+
+const openRows = new Set<number>();
+const ICON: Record<Status, string> = { ok: "✓", fail: "✗", skip: "–", pending: "…" };
+
+function chip(d: Decision | "INVALID") {
+  const label = d === "HELD" ? "HELD" : d;
+  return `<span class="chip ${d.toLowerCase()}">${label}</span>`;
+}
+
+function what(e: Envelope) {
+  const r = e.receipt;
+  const out: string[] = [];
+  if (r.tool === "pay") {
+    const amt = r.payment?.amount_usdc ?? r.args.amount_usdc;
+    const cid = r.carrier_id ?? r.args.carrier_id;
+    out.push(`<div class="amount">${esc(amt)} USDC</div>`);
+    out.push(`<div>${esc(carriers[cid]?.name ?? cid ?? "unknown carrier")} <span class="dim">${esc(cid)}</span></div>`);
+    if (r.invoice_id) out.push(`<div class="dim">invoice ${esc(r.invoice_id)} → ${esc(short(r.args.recipient_wallet ?? r.payment?.recipient))}</div>`);
+    const s = Array.isArray(r.args.surcharges) ? r.args.surcharges : [];
+    out.push(s.length
+      ? `<div class="surch">surcharges: ${s.map((x: any) => `${esc(x.type)} ${esc(x.amount_usdc)}`).join(", ")}</div>`
+      : `<div class="dim">no surcharges</div>`);
+    if (r.decision === "ALLOWED" && !e.chain?.payment_tx) out.push(`<div class="dim">authorised, not sent (CHAIN=off)</div>`);
+  } else {
+    out.push(`<div class="dim">${esc(JSON.stringify(r.args))}</div>`);
+  }
+  if (r.decision !== "ALLOWED") {
+    const f = r.rule_results.find((x) => !x.passed);
+    if (r.decision === "HELD") out.push(`<div class="why held-why">held for human approval, not paid</div>`);
+    if (f) out.push(`<div class="why"><b>${esc(f.rule)}</b>: ${esc(f.detail)}</div>`);
+  }
+  return out.join("");
+}
+
+function render() {
+  // attestation panel
+  const a = attestation;
+  $("#attestation").innerHTML = !a
+    ? `<span class="badge mock">NO ATTESTATION FILE</span> run an agent scene first`
+    : a.mock
+      ? `<span class="badge mock">MOCK ATTESTATION</span>
+         <span>signer <code>${esc(a.signer_pubkey)}</code></span>
+         ${a.fallback_reason ? `<div class="dim">fallback: ${esc(a.fallback_reason)}</div>` : ""}
+         <div class="dim">${esc(a.note)}</div>`
+      : `<span class="badge genuine">ATTESTED · ${esc(a.enclave_mode)}</span>
+         <dl><dt>signer</dt><dd><code>${esc(a.signer_pubkey)}</code></dd>
+         <dt>PDA</dt><dd><code>${esc(a.attested_signer_pda)}</code></dd>
+         <dt>measurement</dt><dd><code>${esc(a.measurement)}</code></dd>
+         <dt>expires</dt><dd>${a.expires_unix ? new Date(a.expires_unix * 1000).toISOString() : "n/a"}</dd></dl>`;
+  if (attestCheck) $("#attestation").innerHTML += `<div class="check ${attestCheck.status}">${ICON[attestCheck.status]} attestation: ${esc(attestCheck.detail)}</div>`;
+
+  // counters
+  const n = { ALLOWED: 0, BLOCKED: 0, HELD: 0 } as Record<Decision, number>;
+  rows.forEach((r) => r.env && n[r.env.receipt.decision]++);
+  const bad = rows.filter((r) => r.checks.some((c) => c.status === "fail"));
+  $("#counters").innerHTML = `
+    <div class="counter allowed"><b>${n.ALLOWED}</b> ALLOWED</div>
+    <div class="counter blocked"><b>${n.BLOCKED}</b> BLOCKED</div>
+    <div class="counter held"><b>${n.HELD}</b> HELD <small>for human approval, not paid</small></div>
+    <div class="counter ${bad.length ? "tamper" : "intact"}"><b>${rows.length - bad.length}/${rows.length}</b> receipts intact</div>`;
+
+  $("#banner").innerHTML = bad.length
+    ? `<div class="banner">⚠ TAMPERING DETECTED in row(s) ${bad.map((r) => r.line).join(", ")}: ${esc(bad[0].checks.find((c) => c.status === "fail")!.detail)}</div>`
+    : rows.length ? `<div class="banner ok">✓ All ${rows.length} receipts: hashes, signatures and chain links verify locally</div>` : "";
+
+  // table
+  $("#rows").innerHTML = rows.length === 0
+    ? `<tr><td colspan="7" class="empty">No receipts yet. Run: <code>AGENT=replay CHAIN=off npm run agent -- scene1</code></td></tr>`
+    : rows.map((r, i) => {
+        const failed = r.checks.some((c) => c.status === "fail");
+        const pills = r.checks.map((c) => `<span class="pill ${c.status}" title="${esc(c.detail)}">${ICON[c.status]} ${esc(c.name)}</span>`).join("");
+        if (!r.env) return `<tr class="bad"><td>${r.line}</td><td colspan="4">${chip("INVALID")} unreadable line</td><td>${pills}</td><td></td></tr>`;
+        const e = r.env;
+        const tx = e.chain?.anchor_tx;
+        const main = `<tr class="${failed ? "bad" : ""} ${e.receipt.decision.toLowerCase()}-row">
+          <td>${r.line}</td>
+          <td class="dim">${esc(new Date(e.receipt.ts).toLocaleTimeString())}</td>
+          <td>${chip(e.receipt.decision)}</td>
+          <td class="tool"><code>${esc(e.receipt.tool)}</code></td>
+          <td>${what(e)}</td>
+          <td class="pills">${pills}</td>
+          <td class="actions"><button data-verify="${i}">Verify</button>
+            ${tx ? `<a target="_blank" rel="noopener" href="https://explorer.solana.com/tx/${encodeURIComponent(tx)}?cluster=devnet">Explorer ↗</a>` : ""}</td>
+        </tr>`;
+        const detail = openRows.has(i)
+          ? `<tr class="detail"><td></td><td colspan="6">${r.checks.map((c) => `<div class="check ${c.status}">${ICON[c.status]} <b>${esc(c.name)}</b>: ${esc(c.detail)}</div>`).join("")}
+             ${attestCheck ? `<div class="check ${attestCheck.status}">${ICON[attestCheck.status]} <b>attestation</b>: ${esc(attestCheck.detail)}</div>` : ""}
+             <div class="dim">receipt ${esc(e.receipt.receipt_id)} · hash <code>${esc(e.hash)}</code></div></td></tr>`
+          : "";
+        return main + detail;
+      }).join("");
+}
+
+document.addEventListener("click", (ev) => {
+  const t = ev.target as HTMLElement;
+  const v = t.closest<HTMLElement>("[data-verify]");
+  if (v) void verifyRow(Number(v.dataset.verify));
+  if (t.id === "reload") void load();
+  if (t.id === "verify-all") rows.forEach((_, i) => void verifyRow(i));
+});
+
+void load();
