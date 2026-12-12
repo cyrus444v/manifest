@@ -1,8 +1,8 @@
 # TASKS.md — claim before coding (see AGENTS.md). Format: id · owner · status · owns
 
 ## HANDOFF (rewrite at end of every session)
-- Done T21 (cyrus): ledger "Try to tamper »" (in-memory only, same applyLines() + checks as the fetched file): raise amount -> row hash red + next chain link red; BLOCKED->ALLOWED re-hashed -> signature red + next link red; delete a BLOCKED receipt -> next link red. Banner, counters, hero canvas, flow all react; amber note "Simulated in your browser only..."; Reset restores. Not published yet (ships with the final run).
-- Done T19 (grok): "Verify hardware quote" lazy-loads @phala/dcap-qvl and checks the quote against /dcap-collateral.json. The "verified in your browser" row is green only when TCB, mrtd and report_data agree with dcap.json; a missing collateral file or a failed library load stays grey ("retry"); a rejected quote or a disagreeing dcap.json is red. Vite aliases crypto and node:crypto to web/shims/empty-crypto.cjs and sets global=globalThis. Headless Chrome on the local quote: green UpToDate, red when tcb_status is swapped, grey on a 404 collateral. npm test: 17 pass, 3 devnet skips.
+- Done T22 (grok): docs/SUBMISSION.md for the Superteam Earn form (150-word description, three track requirements, real vs simulated vs pending). README "Verify it yourself" has one line each for Verify hardware quote and Try to tamper. Placeholders, do not invent: final-run payment tx, T20 rejected-replay simulation, video link. No code changes.
+- Done T21 (cyrus): ledger "Try to tamper" is in-memory only. Not published yet; it ships with the final run. T19 in-browser DCAP is on main (c4a9ae6).
 - Next is the fresh final program + TDX run. The deployed program Bb8dBf17ikGc8XNrS8kMXob56SBHUuNsEhzbrWrLMY9z already has this invoice and chain head, so it cannot be reused. VM: `git pull && npm ci`, funded ignored `.keys/fee-payer.json` and `.keys/treasury.json`, solana >=4.3, cargo build-sbf platform tools v1.57. New keypairs `.keys/manifest-final.json` and `.keys/manifest-final-buffer.json`; `sed` the new id over Bb8dBf17… in programs/manifest/src/lib.rs (never commit that edit); `npx tsx scripts/deploy-program.ts`.
 - Shell A, keep it running (the TDX key exists only in that process): archive data/receipts.jsonl, then `sudo -E env PATH="$PATH" SIGNER=tdx CHAIN=program PROGRAM_REQUIRE_TDX=1 PROGRAM_KEY_WAIT_MS=600000 PAY_MODE=direct AGENT=live INBOX_SOURCE=imap PAYER_KEYPAIR=.keys/fee-payer.json FEE_PAYER_KEYPAIR=.keys/fee-payer.json MANIFEST_PROGRAM_ID="$MANIFEST_PROGRAM_ID" npx tsx src/run.ts scene1 scene2 scene3 scene4 live`.
 - Shell B: `FEE_PAYER_KEYPAIR=.keys/fee-payer.json MANIFEST_PROGRAM_ID=<same> npx tsx scripts/deploy-program.ts --set-harness-key <printed TDX pubkey>`. Then `npm run verify && node scripts/verify-dcap.mjs && node scripts/anchor-dcap.mjs`. Publish the matching receipts, attestation, scenes, program, dcap, dcap-collateral and dcap-anchor files with `npm run publish:web`.
@@ -52,6 +52,11 @@ spec: docs/INNOVATION-cheques-not-keys.md §7
 ## T17 hardware quote check — cyrus — done
 owns: web/ only. needs: scripts/publish-web.mjs (mine, T8) to ship optional data/dcap.json + data/dcap-collateral.json
 spec: attestation panel button "Verify hardware quote »" (web/quote.ts), client-side: (1) REPORT_DATA recomputed from signer/slot_hash/nonce == attestation.report_data, (2) REPORT_DATA + MRTD from quote bytes (v4/v5 offsets) match, (3) challenge tx on devnet calls the verifier program, (4) data/dcap.json Intel DCAP result shown + mrtd/report_data cross-checked, else grey "Intel signature check: pending". Never fake green.
+
+## T22 submission pack — grok — done
+owns: docs/SUBMISSION.md, README.md (top "Verify it yourself" section only)
+spec: Superteam Earn copy. No code changes. Placeholders for the final-run payment tx, the T20 rejected-replay simulation, and the video link.
+- Done: docs/SUBMISSION.md (150-word description, three track requirements, real/simulated/pending). README "Verify it yourself" gained one line each for Verify hardware quote and Try to tamper. Placeholders left for the final-run payment tx, T20, and the video.
 
 ## T21 tamper demo on the page — cyrus — done
 owns: web/ only

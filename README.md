@@ -9,6 +9,8 @@ Built at ComputeWorks (London, Dec 12) for **Track 3: Verifiable AI Agents (powe
 ## Verify it yourself
 
 - **Verification page:** [demo3.ai-vance.de](https://demo3.ai-vance.de). Your browser recomputes every receipt's hash, signature and chain link and reads Solana devnet itself. Click **Verify** on any row, or **Replay the run**.
+- **Verify hardware quote:** on [demo3.ai-vance.de](https://demo3.ai-vance.de), click **Verify hardware quote** to check the Intel TDX quote in your browser (TCB status, signature, and PCK chain) against the published DCAP result and the on-chain challenge.
+- **Try to tamper:** on [demo3.ai-vance.de](https://demo3.ai-vance.de), click **Try to tamper** to edit the ledger in your browser only; the hash, signature, or chain check goes red, and Reset restores the published file.
 - **TDX-attested signing key:** [`yHZPZ2rUTrrz11JJHRa5uYyWBVwxAXHjgC74GVhCLgQ`](https://explorer.solana.com/address/yHZPZ2rUTrrz11JJHRa5uYyWBVwxAXHjgC74GVhCLgQ?cluster=devnet). It signs the receipts and is the only key that can move the treasury.
 - **Payment tx:** [`5A3cZvxr…zxnSWzt`](https://explorer.solana.com/tx/5A3cZvxriqRm7uyswwf85GJ72pnXeLEqzYahE8LiGTBHQS34cg47X5dJ7sHMYygd8b8YZsjsN9aeSP664zxnSWzt?cluster=devnet). Signed by that key: a 48,000 test-USDC transfer and the receipt memo `manifest:v1:<hash>:<sig>` in one transaction.
 - **Verifier challenge tx:** [`27aE6mRP…CmEdnMZHr`](https://explorer.solana.com/tx/27aE6mRPkGiH9UYVmahqz5Kn9ZWXYe8ZHMvFuafUXn3NVgP9nmLQ8a2czHGi7UGgYb4HSPsR2jDck6XCmEdnMZHr?cluster=devnet). `issue_tdx_challenge` on the Confidential Compute verifier `EKfHCTnsbRQfURsdmzkmuoxUx7DVt8WsQ5X7t49ZZZh`.
