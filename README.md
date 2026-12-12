@@ -6,6 +6,22 @@ A cargo manifest lists everything on board. Manifest lists everything your AI ag
 
 Built at ComputeWorks (London, Dec 12) for **Track 3: Verifiable AI Agents (powered by Solana)**.
 
+## Verify it yourself
+
+- **Verification page:** [demo3.ai-vance.de](https://demo3.ai-vance.de). Your browser recomputes every receipt's hash, signature and chain link and reads Solana devnet itself. Click **Verify** on any row, or **Replay the run**.
+- **TDX-attested signing key:** [`yHZPZ2rUTrrz11JJHRa5uYyWBVwxAXHjgC74GVhCLgQ`](https://explorer.solana.com/address/yHZPZ2rUTrrz11JJHRa5uYyWBVwxAXHjgC74GVhCLgQ?cluster=devnet). It signs the receipts and is the only key that can move the treasury.
+- **Payment tx:** [`5A3cZvxr…zxnSWzt`](https://explorer.solana.com/tx/5A3cZvxriqRm7uyswwf85GJ72pnXeLEqzYahE8LiGTBHQS34cg47X5dJ7sHMYygd8b8YZsjsN9aeSP664zxnSWzt?cluster=devnet). Signed by that key: a 48,000 test-USDC transfer and the receipt memo `manifest:v1:<hash>:<sig>` in one transaction.
+- **Verifier challenge tx:** [`27aE6mRP…CmEdnMZHr`](https://explorer.solana.com/tx/27aE6mRPkGiH9UYVmahqz5Kn9ZWXYe8ZHMvFuafUXn3NVgP9nmLQ8a2czHGi7UGgYb4HSPsR2jDck6XCmEdnMZHr?cluster=devnet). `issue_tdx_challenge` on the Confidential Compute verifier `EKfHCTnsbRQfURsdmzkmuoxUx7DVt8WsQ5X7t49ZZZh`.
+
+**Real vs mocked**
+- ✅ **Real:** the harness rules, the signed hash-chained receipts, the devnet memo anchors and the USDC transfers. Browser-side verification is real too.
+- ✅ **Real:** the Intel TDX VM. Its hardware quote binds the signing key (`REPORT_DATA` matches), and the verifier challenge is issued on devnet.
+- ⚠️ **Mocked:** the USDC is our own 6-decimal devnet test token, because Circle's faucet can't fund freight-sized invoices.
+- ⚠️ **Mocked:** the demo agent replays scripted tool calls (`fixtures/recorded/`). The live Claude loop exists (`AGENT=live`).
+- ❌ **Not yet:** on-chain key registration (`AttestedSignerAccount`). The devnet verifier has no TDX `BackendPolicy`, so the page shows registration as pending.
+
+Details: [What is real and what is mocked](#what-is-real-and-what-is-mocked).
+
 ## The problem
 
 AI agents are moving into accounts payable. An agent that reads carrier emails and can pay invoices is a perfect target for payment diversion ("we changed our bank details"), now arriving as prompt injection. Today you have to trust whoever runs the agent that the rules were followed.
