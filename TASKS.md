@@ -14,8 +14,8 @@
 ## T2 M2 devnet memo anchor + USDC pay + scripts/setup-devnet.ts — claude — done (verified on devnet)
 owns: src/solana/, scripts/setup-devnet.ts, .env.example
 
-## T3 M3 verification page — unclaimed — todo
-owns: web/  (only)
+## T3 M3 verification page — cyrus — in-progress
+owns: web/  (only); needs: package.json "web" script
 spec:
 - Vite vanilla TS in `web/` (root `web/index.html`, `web/main.ts`, `web/vite.config.ts` with `publicDir: '../data'`
   so `/receipts.jsonl` and `/attestation.json` are served live; fetch with `cache: 'no-store'`). `npm run web` = `vite web`.
